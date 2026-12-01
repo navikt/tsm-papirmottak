@@ -8,16 +8,16 @@ This the high level flow of the application
   graph TD
     papirsykmelding --> id1(Iron Mountain Skanner)
     id1(Iron Mountain Skanner) --> id2(Scanned documents file area)
-    id2(Scanned documents file arear) --> id3([Skanmothelse])
-    id2(Scanned documents file arear) --> id4([Skanmotovrig])
+    id2(Scanned documents file area) --> id3([Skanmothelse])
+    id2(Scanned documents file area) --> id4([Skanmotovrig])
     id3([Skanmothelse]) --> id5([joark])
     id4([Skanmotovrig]) --> id5([joark])
     id5([joark]) --> A[\teamdokumenthandtering.aapen-dok-journalfoering/]
-    A[\teamdokumenthandtering.aapen-dok-journalfoering/] --> |Read topic| id6[tsm-papirmottak]
+    A[\teamdokumenthandtering.aapen-dok-journalfoering/] --> |Read from topic| id6[tsm-papirmottak]
     id6[tsm-papirmottak] <--> |Fetch journalpostMetdata| id7[saf]
-    id6[tsm-papirmottak] <--> |Fetch behandler| id8[tsm-behandler]
+    id6[tsm-papirmottak] <--> |Fetch sykmelder| id8[tsm-behandler]
     id6[tsm-papirmottak] <--> |Fetch pasient| id9[tsm-pdl-cache]
-    id6[tsm-papirmottak] <--> |Write topic| C[\tsm.journalposter/]
+    id6[tsm-papirmottak] <--> |Write to topic| C[\tsm.journalposter/]
 ```
 
 ## Requirements for developing the application
