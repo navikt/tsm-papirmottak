@@ -14,7 +14,8 @@ fun Application.module() {
     configureDependencies()
     configureMonitoring()
 
-    configureJournalfoeringHendelse()
     configureUtenlandskSykmelding()
     configureNorskSykmelding()
+
+    configureJournalfoeringHendelse()
 }
