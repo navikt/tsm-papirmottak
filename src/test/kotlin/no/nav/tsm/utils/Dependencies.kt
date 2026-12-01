@@ -18,15 +18,21 @@ import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlPerson
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafJournalpostClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.Bruker
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
+import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingService
+import no.nav.tsm.modules.utenlandsksykmelding.service.UtenlandskSykmeldingService
 
 fun ApplicationTestBuilder.configureFullIntegrationTests() {
     val mockedSafJournalpostClient = mockk<SafJournalpostClient>()
     val mockedPdlClient = mockk<PdlClient>()
+    val mockedUtenlandskSykmeldingService = mockk<UtenlandskSykmeldingService>()
+    val mockedNorskSykmeldingService = mockk<NorskSykmeldingService>()
 
     application.dependencies {
         provide<Environment> { createIntegrationEnvironment() }
         provide<SafJournalpostClient> { mockedSafJournalpostClient }
         provide<PdlClient> { mockedPdlClient }
+        provide<UtenlandskSykmeldingService> { mockedUtenlandskSykmeldingService }
+        provide<NorskSykmeldingService> { mockedNorskSykmeldingService }
     }
     coEvery { mockedSafJournalpostClient.getJournalpostMetadata(any()) } answers
         {
@@ -61,6 +67,10 @@ fun ApplicationTestBuilder.configureFullIntegrationTests() {
                 )
                 .right()
         }
+
+    coEvery { mockedUtenlandskSykmeldingService.sendToKafka() } answers {}
+    coEvery { mockedNorskSykmeldingService.sendToKafka() } answers {}
+
     application.module()
 }
 

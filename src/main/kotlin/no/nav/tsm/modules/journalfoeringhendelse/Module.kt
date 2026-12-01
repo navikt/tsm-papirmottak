@@ -30,9 +30,6 @@ fun Application.configureJournalfoeringHendelse() {
     dependencies { provide(SafJournalpostClient::class) }
     dependencies { provide(PdlClient::class) }
 
-    dependencies { provide(UtenlandskSykmeldingService::class) }
-    dependencies { provide(NorskSykmeldingService::class) }
-
     val safJournalpostClient: SafJournalpostClient by dependencies
     val pdlClient: PdlClient by dependencies
     val utenlandskSykmeldingService: UtenlandskSykmeldingService by dependencies
