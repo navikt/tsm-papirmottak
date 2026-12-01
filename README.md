@@ -6,16 +6,18 @@ Application for handling papirsykmeldinger
 This the high level flow of the application
 ```mermaid
   graph TD
-    papirsykmelding --> Skanner
-    Skanner --> id1(Scanned documents file area)
-    id1(Scanned documents file arear) --> id2([Skanmot Helse])
-    id2([Skanmot Helse]) --> id3([joark])
-    id3([joark]) --> A[\teamdokumenthandtering.aapen-dok-journalfoering/]
-    A[\teamdokumenthandtering.aapen-dok-journalfoering/] --> |read topic| id4[tsm-papirmottak]
-    id4[tsm-papirmottak] <--> |Fetch journalpostMetdata| id5[saf]
-    id4[tsm-papirmottak] <--> |Fetch behandler| id6[tsm-behandler]
-    id4[tsm-papirmottak] <--> |Fetch pasient| id7[tsm-pdl-cache]
-    id4[tsm-papirmottak] <--> |Write topic| C[\tsm.journalposter/]
+    papirsykmelding --> id1(Iron Mountain Skanner)
+    id1(Iron Mountain Skanner) --> id2(Scanned documents file area)
+    id2(Scanned documents file arear) --> id3([Skanmothelse])
+    id2(Scanned documents file arear) --> id4([Skanmotovrig])
+    id3([Skanmothelse]) --> id5([joark])
+    id4([Skanmotovrig]) --> id5([joark])
+    id5([joark]) --> A[\teamdokumenthandtering.aapen-dok-journalfoering/]
+    A[\teamdokumenthandtering.aapen-dok-journalfoering/] --> |Read topic| id6[tsm-papirmottak]
+    id6[tsm-papirmottak] <--> |Fetch journalpostMetdata| id7[saf]
+    id6[tsm-papirmottak] <--> |Fetch behandler| id8[tsm-behandler]
+    id6[tsm-papirmottak] <--> |Fetch pasient| id9[tsm-pdl-cache]
+    id6[tsm-papirmottak] <--> |Write topic| C[\tsm.journalposter/]
 ```
 
 ## Requirements for developing the application
