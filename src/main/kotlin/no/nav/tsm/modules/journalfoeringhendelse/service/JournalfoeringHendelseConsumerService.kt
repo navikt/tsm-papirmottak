@@ -8,10 +8,14 @@ import no.nav.tsm.modules.journalfoeringhendelse.pdl.PdlClient
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafJournalpostClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
+import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingService
+import no.nav.tsm.modules.utenlandsksykmelding.service.UtenlandskSykmeldingService
 
 class JournalfoeringHendelseConsumerService(
     private val safjournalpostClient: SafJournalpostClient,
     private val pdlClient: PdlClient,
+    private val utenlandskSykmeldingService: UtenlandskSykmeldingService,
+    private val norskSykmeldingService: NorskSykmeldingService,
 ) {
     private val logger = logger()
     private val teamlogger = teamLogger()
@@ -67,10 +71,12 @@ class JournalfoeringHendelseConsumerService(
                 teamlogger.info(
                     "Got PDL person ident ${pasient?.identer?.first { !it.historisk && it.gruppe == PdlIdentgruppe.FOLKEREGISTERIDENT }?.ident} for journalpostId: $journalpostId"
                 )
-                // Handel utenlandsk sykmelding this way
-                // Handel norsk sykmelding this way, fetch behandelr with tsm-behandler and some ocr
-                // service
 
+                if (journalpostMetadata.gjelderUtland) {
+                    utenlandskSykmeldingService.sendToKafka()
+                } else {
+                    norskSykmeldingService.sendToKafka()
+                }
             } else {
                 logger.info(
                     "Received a JournalfoeringHendelseRecord has already been handeled hendelsesId: ${record.hendelsesId} and journalpostId: ${record.journalpostId}"

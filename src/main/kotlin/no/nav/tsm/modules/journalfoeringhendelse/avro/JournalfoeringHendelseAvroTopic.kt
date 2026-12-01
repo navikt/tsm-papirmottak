@@ -11,6 +11,8 @@ import no.nav.tsm.ktor.logger
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.PdlClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafJournalpostClient
 import no.nav.tsm.modules.journalfoeringhendelse.service.JournalfoeringHendelseConsumerService
+import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingService
+import no.nav.tsm.modules.utenlandsksykmelding.service.UtenlandskSykmeldingService
 import org.apache.avro.util.ClassSecurityValidator
 import tools.jackson.databind.ObjectMapper
 
@@ -18,6 +20,8 @@ class JournalfoeringHendelseAvroTopic(
     schemaRegistryConfig: ApplicationConfig,
     safJournalpostClient: SafJournalpostClient,
     pdlClient: PdlClient,
+    utenlandskSykmeldingService: UtenlandskSykmeldingService,
+    norskSykmeldingService: NorskSykmeldingService,
 ) : KafkaTopic.Unbatched<JournalfoeringHendelseRecord>, AutoCloseable {
 
     private val logger = logger()
@@ -25,6 +29,8 @@ class JournalfoeringHendelseAvroTopic(
         JournalfoeringHendelseConsumerService(
             safjournalpostClient = safJournalpostClient,
             pdlClient = pdlClient,
+            utenlandskSykmeldingService = utenlandskSykmeldingService,
+            norskSykmeldingService = norskSykmeldingService,
         )
 
     init {

@@ -11,6 +11,8 @@ import no.nav.tsm.modules.journalfoeringhendelse.pdl.PdlClient
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.PdlTokenClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafJournalpostClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafTokenClient
+import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingService
+import no.nav.tsm.modules.utenlandsksykmelding.service.UtenlandskSykmeldingService
 
 fun Application.configureJournalfoeringHendelse() {
 
@@ -28,15 +30,27 @@ fun Application.configureJournalfoeringHendelse() {
     dependencies { provide(SafJournalpostClient::class) }
     dependencies { provide(PdlClient::class) }
 
+    dependencies { provide(UtenlandskSykmeldingService::class) }
+    dependencies { provide(NorskSykmeldingService::class) }
+
     val safJournalpostClient: SafJournalpostClient by dependencies
     val pdlClient: PdlClient by dependencies
+    val utenlandskSykmeldingService: UtenlandskSykmeldingService by dependencies
+    val norskSykmeldingService: NorskSykmeldingService by dependencies
 
-    configureConsumer(safJournalpostClient, pdlClient)
+    configureConsumer(
+        safJournalpostClient,
+        pdlClient,
+        utenlandskSykmeldingService,
+        norskSykmeldingService,
+    )
 }
 
 private fun Application.configureConsumer(
     safJournalpostClient: SafJournalpostClient,
     pdlClient: PdlClient,
+    utenlandskSykmeldingService: UtenlandskSykmeldingService,
+    norskSykmeldingService: NorskSykmeldingService,
 ) {
 
     val env: Environment by dependencies
@@ -46,6 +60,8 @@ private fun Application.configureConsumer(
             environment.config.config("kafka.schemaRegistry"),
             safJournalpostClient,
             pdlClient,
+            utenlandskSykmeldingService,
+            norskSykmeldingService,
         )
 
     install(KafkaConsumer) {

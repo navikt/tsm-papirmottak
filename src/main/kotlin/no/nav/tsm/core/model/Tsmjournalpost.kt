@@ -54,7 +54,7 @@ sealed interface Journalpost {
     data class Ukjent(
         override val sykmeldingId: String,
         override val journalpostId: String,
-        override val dokumenter: List<Dokument>
+        override val dokumenter: List<Dokument>,
     ) : Journalpost {
         override val type = TsmJournalpostType.UKJENT
     }
