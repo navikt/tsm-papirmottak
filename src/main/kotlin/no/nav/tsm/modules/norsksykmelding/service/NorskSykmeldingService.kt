@@ -1,9 +1,111 @@
 package no.nav.tsm.modules.norsksykmelding.service
 
-class NorskSykmeldingService {
+import java.time.LocalDateTime
+import java.util.*
+import no.nav.tsm.core.model.DigitalisertSykmelding
+import no.nav.tsm.core.model.SykmeldingJournalpost
+import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
+import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlPerson
+import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.findActiveIdent
+import no.nav.tsm.modules.journalfoeringhendelse.saf.SafDokumentClient
+import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentVariantFormat
+import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
+import no.nav.tsm.sykmelding.ocr.OcrResult
 
-    fun sendToKafka() {
-        // TODO
-        // map to the correct format see no.nav.tsm.core.model for the topic end send it
+class NorskSykmeldingService(
+    private val ocrService: OcrService,
+    private val safDokumentClient: SafDokumentClient,
+) {
+
+    suspend fun processSykmelding(
+        journalpostMetadata: JournalpostMetadata,
+        journalpostId: String,
+        pasient: PdlPerson?,
+    ) {
+        val sykmeldingId = UUID.randomUUID().toString()
+        val datoOpprettet = journalpostMetadata.datoOpprettet
+        val dokumenter =
+            journalpostMetadata.alleDokumenter
+                .filter {
+                    it.variantFormat == DokumentVariantFormat.ARKIV ||
+                        it.variantFormat == DokumentVariantFormat.ORIGINAL
+                }
+                .associateWith {
+                    safDokumentClient.getDocument(
+                        journalpostId,
+                        it.dokumentInfoId,
+                        it,
+                        sykmeldingId,
+                    )
+                }
+
+        val aktorId = pasient?.findActiveIdent(PdlIdentgruppe.AKTORID)
+        val ident = pasient?.findActiveIdent(PdlIdentgruppe.FOLKEREGISTERIDENT)
+
+        if (aktorId != null && ident != null) {
+            // pseudo
+            val ocrResult = ocrService.tryToParseSykmeldingOcr(dokumenter)
+
+            when (ocrResult) {
+                is OcrResult.Parsed -> {
+                    val digitalisertSykmelding = toDigitalisertSykmelding(ocrResult, pasient)
+                    val sykmeldingMedJournalpost =
+                        toJournalpost(
+                            digitalisertSykmelding,
+                            sykmeldingId,
+                            pasient,
+                            datoOpprettet,
+                            journalpostId,
+                            aktorId,
+                            ident,
+                        )
+                    sendToKafka(sykmeldingMedJournalpost)
+                }
+
+                is OcrResult.Failed -> {
+                    TODO("fix")
+                    return
+                }
+                is OcrResult.NotYetSupported -> {
+                    TODO("fix")
+                    return
+                }
+
+                is OcrResult.NoMatch -> {
+                    TODO("fix")
+                    return
+                }
+                is OcrResult.TooManyPages -> {
+                    TODO("fix")
+                    return
+                }
+            }
+        } else {
+            TODO("skal vi opprette fordelingsoppgave??????")
+            return
+        }
+    }
+
+    private fun toDigitalisertSykmelding(
+        parsed: OcrResult.Parsed,
+        pasient: PdlPerson,
+    ): DigitalisertSykmelding {
+        TODO("map it  ")
+    }
+
+    private fun sendToKafka(sykmeldingParseResult: SykmeldingJournalpost?) {
+        TODO("Not yet implemented")
+    }
+
+    private fun toJournalpost(
+        digitalisertSykmelding: DigitalisertSykmelding,
+        sykmeldingId: String,
+        pasient: PdlPerson,
+        datoOpprettet: LocalDateTime?,
+        journalpostId: String,
+        aktorId: String,
+        fnr: String,
+    ): SykmeldingJournalpost {
+        TODO("map it")
     }
 }
