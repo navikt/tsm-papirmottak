@@ -5,63 +5,63 @@ import no.nav.tsm.ktor.logger
 
 private val logger = logger()
 
-data class DelvisSykmelding(
+data class DigitalisertSykmelding(
     val syketilfelletStartDato: LocalDate?,
-    val pasient: DelvisSykmeldingPasient?,
-    val arbeidsgiver: DelvisSykmeldingArbeidsgiver?,
-    val medisinskVurdering: DelvisSykmeldingMedisinskVurdering?,
-    val aktivitet: List<DelvisSykmeldingAktivitet>?,
-    val prognose: DelvisSykmeldingPrognose?,
-    val tiltak: DelvisSykmeldingTiltak?,
-    val bistandNav: DelvisSykmeldingBistandNav?,
+    val pasient: DigitalisertSykmeldingPasient?,
+    val arbeidsgiver: DigitalisertSykmeldingArbeidsgiver?,
+    val medisinskVurdering: DigitalisertSykmeldingMedisinskVurdering?,
+    val aktivitet: List<DigitalisertSykmeldingAktivitet>?,
+    val prognose: DigitalisertSykmeldingPrognose?,
+    val tiltak: DigitalisertSykmeldingTiltak?,
+    val bistandNav: DigitalisertSykmeldingBistandNav?,
     val meldingTilArbeidsgiver: String?,
-    val tilbakedatering: DelvisSykmeldingTilbakedatering?,
-    val behandler: DelvisSykmeldingBehandler?,
+    val tilbakedatering: DigitalisertSykmeldingTilbakedatering?,
+    val behandler: DigitalisertSykmeldingBehandler?,
 )
 
-data class DelvisSykmeldingPasient(
+data class DigitalisertSykmeldingPasient(
     val fnr: String?,
     val fornavn: String?,
     val etternavn: String?,
     val navnFastlege: String?,
 )
 
-data class DelvisSykmeldingArbeidsgiver(
-    val harArbeidsgiver: DelvisSykmeldingHarArbeidsgiver?,
+data class DigitalisertSykmeldingArbeidsgiver(
+    val harArbeidsgiver: DigitalisertSykmeldingHarArbeidsgiver?,
     val navn: String?,
     val yrkesbetegnelse: String?,
     val stillingsprosent: Int?,
 )
 
-enum class DelvisSykmeldingHarArbeidsgiver {
+enum class DigitalisertSykmeldingHarArbeidsgiver {
     EN_ARBEIDSGIVER,
     FLERE_ARBEIDSGIVERE,
     INGEN_ARBEIDSGIVER,
 }
 
-data class DelvisSykmeldingMedisinskVurdering(
-    val hovedDiagnose: DelvisSykmeldingDiagnose?,
-    val biDiagnoser: List<DelvisSykmeldingDiagnose?>,
-    val annenFraversArsak: DelvisSykmeldingAnnenFraversArsak?,
+data class DigitalisertSykmeldingMedisinskVurdering(
+    val hovedDiagnose: DigitalisertSykmeldingDiagnose?,
+    val biDiagnoser: List<DigitalisertSykmeldingDiagnose?>,
+    val annenFraversArsak: DigitalisertSykmeldingAnnenFraversArsak?,
     val svangerskap: Boolean?,
     val yrkesskade: Boolean?,
     val yrkesskadeDato: LocalDate?,
     val skjermetForPasient: Boolean?,
 )
 
-data class DelvisSykmeldingDiagnose(
-    val diagnose: DelvisSykmeldingDiagnose?,
+data class DigitalisertSykmeldingDiagnose(
+    val diagnose: DigitalisertSykmeldingDiagnose?,
     val system: String?,
     val tekst: String?,
 )
 
-data class DelvisSykmeldingAnnenFraversArsak(
-    val arsak: List<DelvisSykmeldingLovfestetFravaersgrunn?>,
+data class DigitalisertSykmeldingAnnenFraversArsak(
+    val arsak: List<DigitalisertSykmeldingLovfestetFravaersgrunn?>,
     val tekst: String?,
     val beskrivelse: String?,
 )
 
-enum class DelvisSykmeldingLovfestetFravaersgrunn(val bokstav: Char) {
+enum class DigitalisertSykmeldingLovfestetFravaersgrunn(val bokstav: Char) {
     GODKJENT_HELSEINSTITUSJON('a'),
     BEHANDLING_FORHINDRER_ARBEID('b'),
     ARBEIDSRETTET_TILTAK('c'),
@@ -79,7 +79,7 @@ enum class DelvisSykmeldingLovfestetFravaersgrunn(val bokstav: Char) {
          * behandling" or "b )"; empty otherwise. The field is too small for the whole text of the
          * grunn, so the letter is what tells them apart.
          */
-        fun fraTekst(tekst: String): List<DelvisSykmeldingLovfestetFravaersgrunn> {
+        fun fraTekst(tekst: String): List<DigitalisertSykmeldingLovfestetFravaersgrunn> {
             val trimmed = tekst.trim()
             if (trimmed.length < 2 || !trimmed.substring(1).trimStart().startsWith(')'))
                 return emptyList()
@@ -89,54 +89,54 @@ enum class DelvisSykmeldingLovfestetFravaersgrunn(val bokstav: Char) {
     }
 }
 
-sealed interface DelvisSykmeldingAktivitet {
+sealed interface DigitalisertSykmeldingAktivitet {
     val fom: LocalDate?
     val tom: LocalDate?
 
-    data class DelvisSykmeldingAvventende(
+    data class DigitalisertSykmeldingAvventende(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val innspillTilArbeidsgiver: String?,
-    ) : DelvisSykmeldingAktivitet
+    ) : DigitalisertSykmeldingAktivitet
 
-    data class DelvisSykmeldingGradert(
+    data class DigitalisertSykmeldingGradert(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val grad: Int?,
         val reisetilskudd: Boolean,
-    ) : DelvisSykmeldingAktivitet
+    ) : DigitalisertSykmeldingAktivitet
 
-    data class DelvisSykmeldingIkkeMulig(
+    data class DigitalisertSykmeldingIkkeMulig(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val medisinskArsak: Boolean?,
         val arbeidsrelatertArsak: Boolean?,
-        val medisinskArsakGrunn: DelvisSykmeldingMedisinskArsakType? = null,
+        val medisinskArsakGrunn: DigitalisertSykmeldingMedisinskArsakType? = null,
         val medisinskArsakBegrunn: String? = null,
-        val arbeidsrelatertArsakGrunn: DelvisSykmeldingArbeidsrelatertArsakType? = null,
+        val arbeidsrelatertArsakGrunn: DigitalisertSykmeldingArbeidsrelatertArsakType? = null,
         val arbeidsrelatertArsakBegrunn: String? = null,
-    ) : DelvisSykmeldingAktivitet
+    ) : DigitalisertSykmeldingAktivitet
 
-    data class DelvisSykmeldingBehandlingsdager(
+    data class DigitalisertSykmeldingBehandlingsdager(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val antallBehandlingsdager: Int?,
-    ) : DelvisSykmeldingAktivitet
+    ) : DigitalisertSykmeldingAktivitet
 
-    data class DelvisSykmeldingReisetilskudd(
+    data class DigitalisertSykmeldingReisetilskudd(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
-    ) : DelvisSykmeldingAktivitet
+    ) : DigitalisertSykmeldingAktivitet
 }
 
-enum class DelvisSykmeldingMedisinskArsakType {
+enum class DigitalisertSykmeldingMedisinskArsakType {
     TILSTAND_HINDRER_AKTIVITET,
     AKTIVITET_FORVERRER_TILSTAND,
     AKTIVITET_FORHINDRER_BEDRING,
     ANNET;
 
     companion object {
-        fun fraTekst(tekst: String): List<DelvisSykmeldingMedisinskArsakType> {
+        fun fraTekst(tekst: String): List<DigitalisertSykmeldingMedisinskArsakType> {
             val text = tekst.lowercase()
             return listOfNotNull(
                     TILSTAND_HINDRER_AKTIVITET.takeIf { "helsetilstanden hindrer" in text },
@@ -151,12 +151,12 @@ enum class DelvisSykmeldingMedisinskArsakType {
 
 private val NOT_LETTERS = Regex("""[^\p{L}]+""")
 
-enum class DelvisSykmeldingArbeidsrelatertArsakType {
+enum class DigitalisertSykmeldingArbeidsrelatertArsakType {
     MANGLENDE_TILRETTELEGGING,
     ANNET;
 
     companion object {
-        fun fraTekst(tekst: String): List<DelvisSykmeldingArbeidsrelatertArsakType> {
+        fun fraTekst(tekst: String): List<DigitalisertSykmeldingArbeidsrelatertArsakType> {
             val text = tekst.lowercase()
             return listOfNotNull(
                     MANGLENDE_TILRETTELEGGING.takeIf { "manglende" in text },
@@ -167,22 +167,28 @@ enum class DelvisSykmeldingArbeidsrelatertArsakType {
     }
 }
 
-data class DelvisSykmeldingPrognose(
+data class DigitalisertSykmeldingPrognose(
     val arbeidsforEtterPeriode: Boolean,
     val hensynArbeidsplassen: String?,
 )
 
-data class DelvisSykmeldingTiltak(
+data class DigitalisertSykmeldingTiltak(
     val tiltakArbeidsplassen: String?,
     val tiltakNav: String?,
     val andreTiltak: String?,
 )
 
-data class DelvisSykmeldingBistandNav(val bistandUmiddelbart: Boolean?, val beskrivBistand: String?)
+data class DigitalisertSykmeldingBistandNav(
+    val bistandUmiddelbart: Boolean?,
+    val beskrivBistand: String?,
+)
 
-data class DelvisSykmeldingTilbakedatering(val kontaktDato: LocalDate?, val begrunnelse: String?)
+data class DigitalisertSykmeldingTilbakedatering(
+    val kontaktDato: LocalDate?,
+    val begrunnelse: String?,
+)
 
-data class DelvisSykmeldingBehandler(
+data class DigitalisertSykmeldingBehandler(
     val navn: String?,
     val hpr: String?,
     val telefon: String?,

@@ -1,61 +1,29 @@
 package no.nav.tsm.core.model
 
-import com.fasterxml.jackson.annotation.JsonProperty
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.Dokument
 
-enum class TsmJournalpostType {
-    NORSK_PAPIR_SYKMELDING_OCR_OK,
-    NORSK_PAPIR_SYKMELDING_OCR_DELVIS,
-    NORSK_PAPIR_SYKMELDING_OCR_INGEN,
-    UTENLANDSK_PAPIR_SYKMELDING,
-    UKJENT,
+enum class SykmeldingJournalpostType {
+    OCR,
+    UTENLANDSK,
 }
 
-sealed interface Journalpost {
-    @get:JsonProperty(access = JsonProperty.Access.READ_ONLY) val type: TsmJournalpostType
+sealed interface SykmeldingJournalpost {
+    val type: SykmeldingJournalpostType
     val journalpostId: String
-    val sykmeldingId: String
+    val sykmelding: DigitalisertSykmelding
     val dokumenter: List<Dokument>
-
-    data class NorskPapirSykmeldingOcrOK(
-        override val sykmeldingId: String,
-        override val journalpostId: String,
-        override val dokumenter: List<Dokument>,
-        val okSykmelding: OkSykmelding,
-    ) : Journalpost {
-        override val type = TsmJournalpostType.NORSK_PAPIR_SYKMELDING_OCR_OK
-    }
-
-    data class NorskPapirSykmeldingOcrDelvis(
-        override val sykmeldingId: String,
-        override val journalpostId: String,
-        override val dokumenter: List<Dokument>,
-        val delvisSykmelding: DelvisSykmelding,
-    ) : Journalpost {
-        override val type = TsmJournalpostType.NORSK_PAPIR_SYKMELDING_OCR_DELVIS
-    }
-
-    data class NorskPapirSykmeldingOcrIngen(
-        override val sykmeldingId: String,
-        override val journalpostId: String,
-        override val dokumenter: List<Dokument>,
-    ) : Journalpost {
-        override val type = TsmJournalpostType.NORSK_PAPIR_SYKMELDING_OCR_INGEN
-    }
-
-    data class UtenlandskPapirSykmelding(
-        override val sykmeldingId: String,
-        override val journalpostId: String,
-        override val dokumenter: List<Dokument>,
-    ) : Journalpost {
-        override val type = TsmJournalpostType.UTENLANDSK_PAPIR_SYKMELDING
-    }
-
-    data class Ukjent(
-        override val sykmeldingId: String,
-        override val journalpostId: String,
-        override val dokumenter: List<Dokument>,
-    ) : Journalpost {
-        override val type = TsmJournalpostType.UKJENT
-    }
 }
+
+data class NasjonalSykmelding(
+    override val type: SykmeldingJournalpostType,
+    override val journalpostId: String,
+    override val sykmelding: DigitalisertSykmelding,
+    override val dokumenter: List<Dokument>,
+) : SykmeldingJournalpost
+
+data class UtenlandskSykmelding(
+    override val type: SykmeldingJournalpostType,
+    override val journalpostId: String,
+    override val sykmelding: DigitalisertSykmelding,
+    override val dokumenter: List<Dokument>,
+) : SykmeldingJournalpost

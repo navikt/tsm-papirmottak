@@ -19,6 +19,10 @@ class JournalfoeringHendelseConsumerService(
 ) {
     private val logger = logger()
     private val teamlogger = teamLogger()
+    private val RELEVANTE_MOTTAKSKANALER = setOf("SKAN_NETS", "SKAN_IM", "NAV_NO", "EESSI")
+    private val RELEVANTE_HENDELSESTYPER =
+        setOf("MidlertidigJournalført", "JournalpostMottatt", "TemaEndret")
+    private val TEMA_NYTT = "SYM"
 
     suspend fun handleRecord(record: JournalfoeringHendelseRecord) {
 
@@ -27,17 +31,7 @@ class JournalfoeringHendelseConsumerService(
         val mottaksKanal = record.mottaksKanal.toString()
         val hendelsesType = record.hendelsesType.toString()
 
-        if (
-            temaNytt == "SYM" &&
-                (mottaksKanal == "SKAN_NETS" ||
-                    mottaksKanal == "SKAN_IM" ||
-                    mottaksKanal == "NAV_NO" ||
-                    mottaksKanal == "EESSI") &&
-                (hendelsesType == "MidlertidigJournalført" ||
-                    hendelsesType == "JournalpostMottatt" ||
-                    hendelsesType == "TemaEndret")
-        ) {
-
+        if (isRelevantSykmeldingJournalpost(temaNytt, mottaksKanal, hendelsesType)) {
             logger.info(
                 "Received a JournalfoeringHendelseRecord ${record.hendelsesId} and" +
                     " journalpostId: $journalpostId fra mottaksKanal: $mottaksKanal og hendelsesType: $hendelsesType "
@@ -75,7 +69,11 @@ class JournalfoeringHendelseConsumerService(
                 if (journalpostMetadata.gjelderUtland) {
                     utenlandskSykmeldingService.sendToKafka()
                 } else {
-                    norskSykmeldingService.sendToKafka()
+                    norskSykmeldingService.processSykmelding(
+                        journalpostMetadata = journalpostMetadata,
+                        journalpostId = journalpostId,
+                        pasient = pasient,
+                    )
                 }
             } else {
                 logger.info(
@@ -102,4 +100,13 @@ class JournalfoeringHendelseConsumerService(
             null
         }
     }
+
+    private fun isRelevantSykmeldingJournalpost(
+        tema: String,
+        mottaksKanal: String,
+        hendelsesType: String,
+    ) =
+        tema == TEMA_NYTT &&
+            mottaksKanal in RELEVANTE_MOTTAKSKANALER &&
+            hendelsesType in RELEVANTE_HENDELSESTYPER
 }
