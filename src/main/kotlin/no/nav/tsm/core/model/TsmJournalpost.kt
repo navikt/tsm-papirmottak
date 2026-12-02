@@ -24,5 +24,4 @@ data class Utenlandsk(
     override val type: SykmeldingJournalpostType = SykmeldingJournalpostType.UTENLANDSK,
     override val journalpostId: String,
     override val dokumenter: List<Dokument>,
-    val sykmelding: UtenlandskSykmelding,
 ) : SykmeldingJournalpost
