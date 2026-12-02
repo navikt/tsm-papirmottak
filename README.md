@@ -117,7 +117,8 @@ See details in [CONTRIBUTING.md](CONTRIBUTING.md)
 
 This project is maintained by [navikt/tsm](CODEOWNERS)
 
-Questions and/or feature requests? Please create an [issue](https://github.com/navikt/tsm-papirmottak/issues)
+Questions and/or feature requests? 
+Please create an [issue](https://github.com/navikt/tsm-papirmottak/issues)
 
 If you work in [@navikt](https://github.com/navikt) you can reach us at the Slack
 channel [#team-symfoni](https://nav-it.slack.com/archives/C07MY3KCDS5)
