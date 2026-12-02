@@ -3,7 +3,7 @@ package no.nav.tsm.core.model
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.Dokument
 
 enum class SykmeldingJournalpostType {
-    OCR,
+    NASJONAL,
     UTENLANDSK,
 }
 
@@ -15,7 +15,7 @@ sealed interface SykmeldingJournalpost {
 }
 
 data class NasjonalSykmelding(
-    override val type: SykmeldingJournalpostType,
+    override val type: SykmeldingJournalpostType = SykmeldingJournalpostType.NASJONAL,
     override val journalpostId: String,
     override val sykmelding: DigitalisertSykmelding,
     override val dokumenter: List<Dokument>,
