@@ -10,7 +10,6 @@ import java.time.LocalDateTime
 import no.nav.tsm.core.Environment
 import no.nav.tsm.core.Runtime
 import no.nav.tsm.ktor.nais.RuntimeCluster
-import no.nav.tsm.module
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.PdlClient
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdent
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
@@ -69,9 +68,7 @@ fun ApplicationTestBuilder.configureFullIntegrationTests() {
         }
 
     coEvery { mockedUtenlandskSykmeldingService.sendToKafka() } answers {}
-    //    coEvery { mockedNorskSykmeldingService.sendToKafka() } answers {}
-
-    application.module()
+    coEvery { mockedNorskSykmeldingService.sendToKafka(any()) } answers {}
 }
 
 fun createIntegrationEnvironment() =

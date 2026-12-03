@@ -4,9 +4,12 @@ import io.confluent.kafka.schemaregistry.testutil.MockSchemaRegistry
 import io.confluent.kafka.serializers.AbstractKafkaSchemaSerDeConfig
 import io.confluent.kafka.serializers.KafkaAvroSerializer
 import io.kotest.assertions.nondeterministic.eventually
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.matchers.shouldBe
+import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.MapApplicationConfig
 import io.ktor.server.config.mergeWith
+import io.ktor.server.plugins.di.dependencies
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import java.util.UUID
@@ -14,6 +17,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 import no.nav.joarkjournalfoeringhendelser.JournalfoeringHendelseRecord
+import no.nav.tsm.ktor.auth.texas.Texas
+import no.nav.tsm.ktor.auth.texas.TexasConfiguration
 import no.nav.tsm.ktor.kafka.test.KafkaContainer
 import no.nav.tsm.utils.configureFullIntegrationTests
 import org.apache.kafka.clients.admin.AdminClient
@@ -57,12 +62,41 @@ class IntegrationTest {
         kafka.configureKafka(this)
         environment {
             config =
-                config.mergeWith(
-                    MapApplicationConfig("kafka.schemaRegistry.url" to schemaRegistryUrl)
-                )
+                ApplicationConfig("application-local.conf")
+                    .mergeWith(config)
+                    .mergeWith(
+                        MapApplicationConfig("kafka.schemaRegistry.url" to schemaRegistryUrl)
+                    )
         }
 
         configureFullIntegrationTests()
+    }
+
+    @Test
+    fun `Should start application without missing dependencies`() = testApplication {
+        kafka.configureKafka(this)
+        environment {
+            config =
+                ApplicationConfig("application-local.conf")
+                    .mergeWith(config)
+                    .mergeWith(
+                        MapApplicationConfig("kafka.schemaRegistry.url" to schemaRegistryUrl)
+                    )
+        }
+
+        application.dependencies {
+            provide<TexasConfiguration> {
+                TexasConfiguration(
+                    tokenEndpoint = "http://localhost/texas/token",
+                    introspectionEndpoint = "http://localhost/texas/introspect",
+                )
+            }
+        }
+
+        shouldNotThrowAny {
+            startApplication()
+            application.dependencies.resolve<Texas>()
+        }
     }
 
     @Test

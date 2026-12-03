@@ -11,7 +11,7 @@ ktfmt = "0.62"
 kotest = "6.2.7"
 joarkHendelse = "2.0.0"
 kafkaAvro = "8.4.1"
-mockk = "1.14.12"
+mockk = "1.14.13"
 arrow = "2.3.0.1"
 sykmeldingOcr = "0.0.10"
 

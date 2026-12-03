@@ -93,7 +93,7 @@ class NorskSykmeldingService(
         TODO("map it  ")
     }
 
-    private fun sendToKafka(sykmeldingParseResult: SykmeldingJournalpost?) {
+    fun sendToKafka(sykmeldingParseResult: SykmeldingJournalpost?) {
         TODO("Not yet implemented")
     }
 
