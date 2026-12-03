@@ -34,7 +34,8 @@ class NorskSykmeldingService(
                     safDokumentClient.getDocument(
                         journalpostId,
                         it.dokumentInfoId,
-                        it,
+                        it.filtype,
+                        it.variantFormat.name,
                         sykmeldingId,
                     )
                 }

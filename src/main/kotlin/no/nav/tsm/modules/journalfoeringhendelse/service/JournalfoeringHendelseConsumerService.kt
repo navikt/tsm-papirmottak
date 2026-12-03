@@ -4,6 +4,9 @@ import arrow.core.getOrElse
 import no.nav.joarkjournalfoeringhendelser.JournalfoeringHendelseRecord
 import no.nav.tsm.ktor.logger
 import no.nav.tsm.ktor.teamLogger
+import no.nav.tsm.modules.journalfoeringhendelse.model.HendelsesType
+import no.nav.tsm.modules.journalfoeringhendelse.model.Mottakskanal
+import no.nav.tsm.modules.journalfoeringhendelse.model.Tema
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.PdlClient
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafJournalpostClient
@@ -19,10 +22,7 @@ class JournalfoeringHendelseConsumerService(
 ) {
     private val logger = logger()
     private val teamlogger = teamLogger()
-    private val RELEVANTE_MOTTAKSKANALER = setOf("SKAN_NETS", "SKAN_IM", "NAV_NO", "EESSI")
-    private val RELEVANTE_HENDELSESTYPER =
-        setOf("MidlertidigJournalført", "JournalpostMottatt", "TemaEndret")
-    private val TEMA_NYTT = "SYM"
+    private val temaSym = Tema.SYM
 
     suspend fun handleRecord(record: JournalfoeringHendelseRecord) {
 
@@ -77,7 +77,7 @@ class JournalfoeringHendelseConsumerService(
                 }
             } else {
                 logger.info(
-                    "Received a JournalfoeringHendelseRecord has already been handeled hendelsesId: ${record.hendelsesId} and journalpostId: ${record.journalpostId}"
+                    "Received a JournalfoeringHendelseRecord has already been handled hendelsesId: ${record.hendelsesId} and journalpostId: ${record.journalpostId}"
                 )
             }
         } else {
@@ -87,7 +87,7 @@ class JournalfoeringHendelseConsumerService(
         }
     }
 
-    fun hentBrukerIdFraJournalpost(journalpost: JournalpostMetadata): String? {
+    private fun hentBrukerIdFraJournalpost(journalpost: JournalpostMetadata): String? {
         val bruker = journalpost.bruker
         val brukerId =
             bruker.id
@@ -106,7 +106,7 @@ class JournalfoeringHendelseConsumerService(
         mottaksKanal: String,
         hendelsesType: String,
     ) =
-        tema == TEMA_NYTT &&
-            mottaksKanal in RELEVANTE_MOTTAKSKANALER &&
-            hendelsesType in RELEVANTE_HENDELSESTYPER
+        tema == temaSym.name &&
+            Mottakskanal.entries.any { it.name == mottaksKanal } &&
+            HendelsesType.entries.any { it.verdi == hendelsesType }
 }
