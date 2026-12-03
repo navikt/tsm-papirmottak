@@ -49,6 +49,7 @@ class NorskSykmeldingService(
 
             when (ocrResult) {
                 is OcrResult.Parsed -> {
+                    /*
                     val digitalisertSykmelding = toDigitalisertSykmelding(ocrResult, pasient)
                     val sykmeldingMedJournalpost =
                         toJournalpost(
@@ -61,28 +62,29 @@ class NorskSykmeldingService(
                             ident,
                         )
                     sendToKafka(sykmeldingMedJournalpost)
+                    */
                 }
 
                 is OcrResult.Failed -> {
-                    TODO("fix")
+                    //TODO("fix")
                     return
                 }
                 is OcrResult.NotYetSupported -> {
-                    TODO("fix")
+                    //TODO("fix")
                     return
                 }
 
                 is OcrResult.NoMatch -> {
-                    TODO("fix")
+                    //TODO("fix")
                     return
                 }
                 is OcrResult.TooManyPages -> {
-                    TODO("fix")
+                    //TODO("fix")
                     return
                 }
             }
         } else {
-            TODO("skal vi opprette fordelingsoppgave??????")
+            //TODO("skal vi opprette fordelingsoppgave??????")
             return
         }
     }
@@ -91,11 +93,11 @@ class NorskSykmeldingService(
         parsed: OcrResult.Parsed,
         pasient: PdlPerson,
     ): DigitalisertSykmelding {
-        TODO("map it  ")
+        //TODO("map it  ")
     }
 
     fun sendToKafka(sykmeldingParseResult: SykmeldingJournalpost?) {
-        TODO("Not yet implemented")
+        //TODO("Not yet implemented")
     }
 
     private fun toJournalpost(
@@ -107,6 +109,6 @@ class NorskSykmeldingService(
         aktorId: String,
         fnr: String,
     ): SykmeldingJournalpost {
-        TODO("map it")
+        //TODO("map it")
     }
 }
