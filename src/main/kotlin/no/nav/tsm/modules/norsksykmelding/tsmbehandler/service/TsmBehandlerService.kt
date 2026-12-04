@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.right
 import io.opentelemetry.instrumentation.annotations.WithSpan
+import no.nav.tsm.modules.norsksykmelding.tsmbehandler.clients.BehandlerErrors
 import no.nav.tsm.modules.norsksykmelding.tsmbehandler.clients.TsmBehandlerClient
 import no.nav.tsm.modules.norsksykmelding.tsmbehandler.clients.model.SykmelderMedHpr
 import no.nav.tsm.modules.norsksykmelding.tsmbehandler.model.Sykmelder
@@ -23,10 +24,8 @@ class TsmBehandlerService(private val tsmBehandlerClient: TsmBehandlerClient) {
                 .getSykmelderByHpr(behandlerHpr = hpr)
                 .mapLeft {
                     when (it) {
-                        TsmBehandlerClient.BehandlerErrors.NotFound ->
-                            return@either Sykmelder.FinnesIkke
-                        TsmBehandlerClient.BehandlerErrors.Unknown ->
-                            SykmelderErrors.HprUnknownError
+                        BehandlerErrors.NotFound -> return@either Sykmelder.FinnesIkke
+                        BehandlerErrors.Unknown -> SykmelderErrors.HprUnknownError
                     }
                 }
                 .bind()
