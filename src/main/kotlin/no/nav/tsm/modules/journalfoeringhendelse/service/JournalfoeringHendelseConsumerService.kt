@@ -10,6 +10,7 @@ import no.nav.tsm.modules.journalfoeringhendelse.model.Tema
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.PdlClient
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafJournalpostClient
+import no.nav.tsm.modules.journalfoeringhendelse.saf.models.BrukerIdType
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingService
 import no.nav.tsm.modules.utenlandsksykmelding.service.UtenlandskSykmeldingService
@@ -48,19 +49,7 @@ class JournalfoeringHendelseConsumerService(
             )
 
             if (journalpostMetadata.jpErIkkeJournalfort) {
-                val pasient =
-                    journalpostMetadata.bruker.let {
-                        if (it.id.isNullOrEmpty() || it.type.isNullOrEmpty()) {
-                            logger.info(
-                                "Mottatt papirsykmelding der bruker mangler journalpost: $journalpostId"
-                            )
-                            null
-                        } else {
-                            hentBrukerIdFraJournalpost(journalpostMetadata)?.let { ident ->
-                                pdlClient.getPerson(ident).getOrElse { null }
-                            }
-                        }
-                    }
+                val pasient = hentBrukerId(journalpostMetadata, journalpostId)
 
                 teamlogger.info(
                     "Got PDL person ident ${pasient?.identer?.first { !it.historisk && it.gruppe == PdlIdentgruppe.FOLKEREGISTERIDENT }?.ident} for journalpostId: $journalpostId"
@@ -77,7 +66,7 @@ class JournalfoeringHendelseConsumerService(
                 }
             } else {
                 logger.info(
-                    "Received a JournalfoeringHendelseRecord has already been handled hendelsesId: ${record.hendelsesId} and journalpostId: ${record.journalpostId}"
+                    "Received a JournalfoeringHendelseRecord has already been Journalført with hendelsesId: ${record.hendelsesId} and journalpostId: ${record.journalpostId}"
                 )
             }
         } else {
@@ -87,6 +76,23 @@ class JournalfoeringHendelseConsumerService(
         }
     }
 
+    private suspend fun hentBrukerId(
+        journalpostMetadata: JournalpostMetadata,
+        journalpostId: String,
+    ) =
+        journalpostMetadata.bruker.let {
+            if (it.id.isNullOrEmpty() || it.type.isNullOrEmpty()) {
+                logger.info(
+                    "Mottatt papirsykmelding der bruker mangler journalpost: $journalpostId"
+                )
+                null
+            } else {
+                hentBrukerIdFraJournalpost(journalpostMetadata)?.let { ident ->
+                    pdlClient.getPerson(ident).getOrElse { null }
+                }
+            }
+        }
+
     private fun hentBrukerIdFraJournalpost(journalpost: JournalpostMetadata): String? {
         val bruker = journalpost.bruker
         val brukerId =
@@ -94,7 +100,9 @@ class JournalfoeringHendelseConsumerService(
                 ?: throw IllegalStateException(
                     "Journalpost missing brukerId; this should not be able to happen"
                 )
-        return if (bruker.type == "AKTOERID" || bruker.type == "FNR") {
+        return if (
+            bruker.type == BrukerIdType.AKTOERID.name || bruker.type == BrukerIdType.FNR.name
+        ) {
             brukerId
         } else {
             null

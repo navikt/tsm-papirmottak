@@ -11,12 +11,14 @@ sealed interface SykmeldingJournalpost {
     val type: SykmeldingJournalpostType
     val journalpostId: String
     val dokumenter: List<Dokument>
+    val sykmeldingId: String
 }
 
 data class Nasjonal(
     override val type: SykmeldingJournalpostType = SykmeldingJournalpostType.NASJONAL,
     override val journalpostId: String,
     override val dokumenter: List<Dokument>,
+    override val sykmeldingId: String,
     val sykmelding: DigitalisertSykmelding,
 ) : SykmeldingJournalpost
 
@@ -24,4 +26,5 @@ data class Utenlandsk(
     override val type: SykmeldingJournalpostType = SykmeldingJournalpostType.UTENLANDSK,
     override val journalpostId: String,
     override val dokumenter: List<Dokument>,
+    override val sykmeldingId: String,
 ) : SykmeldingJournalpost

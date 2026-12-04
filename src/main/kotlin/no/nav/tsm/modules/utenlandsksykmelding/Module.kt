@@ -6,9 +6,17 @@ import no.nav.tsm.modules.utenlandsksykmelding.service.UtenlandskSykmeldingServi
 
 fun Application.configureUtenlandskSykmelding() {
     configureDependencies()
+    //     install(KafkaProducer) { clientId = environment.runtime.name }
 }
 
 private fun Application.configureDependencies() {
 
-    dependencies { provide(UtenlandskSykmeldingService::class) }
+    dependencies {
+        /*
+        * provide<KafkaRecordProducer<SykmeldingJournalpost>> {
+            this@configureDependencies.createProducer(topic = "tsm.journalposter")
+        }
+        * */
+        provide(UtenlandskSykmeldingService::class)
+    }
 }

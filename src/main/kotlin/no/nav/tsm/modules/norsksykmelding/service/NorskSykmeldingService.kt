@@ -4,6 +4,7 @@ import java.time.LocalDateTime
 import java.util.*
 import no.nav.tsm.core.model.DigitalisertSykmelding
 import no.nav.tsm.core.model.SykmeldingJournalpost
+import no.nav.tsm.ktor.logger
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlPerson
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.findActiveIdent
@@ -11,6 +12,8 @@ import no.nav.tsm.modules.journalfoeringhendelse.saf.SafDokumentClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentVariantFormat
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
 import no.nav.tsm.sykmelding.ocr.OcrResult
+
+private val logger = logger()
 
 class NorskSykmeldingService(
     private val ocrService: OcrService,
@@ -82,7 +85,7 @@ class NorskSykmeldingService(
                 }
             }
         } else {
-            TODO("skal vi opprette fordelingsoppgave??????")
+            TODO("skal vi opprette fordelingsoppgave?????? nei")
             return
         }
     }
@@ -95,6 +98,8 @@ class NorskSykmeldingService(
     }
 
     fun sendToKafka(sykmeldingParseResult: SykmeldingJournalpost?) {
+        logger.info("Made it to sendToKafka")
+        // TODO implemented this last
         TODO("Not yet implemented")
     }
 

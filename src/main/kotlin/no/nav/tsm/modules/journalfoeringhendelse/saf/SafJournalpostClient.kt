@@ -26,7 +26,7 @@ import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.Journalstatus
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.Variables
 
-val log = logger()
+val logger = logger()
 
 class SafJournalpostClient(
     private val safTokenClient: SafTokenClient,
@@ -72,16 +72,16 @@ class SafJournalpostClient(
                 .body<GraphQLResponse<FindJournalpostResponse>?>()
 
         if (findJournalpostResponse == null) {
-            log.error("Call to Saf failed for journalpostId: $journalpostId")
+            logger.error("Call to Saf failed for journalpostId: $journalpostId")
             return null
         }
         if (findJournalpostResponse.errors != null) {
-            findJournalpostResponse.errors.forEach { log.error("Saf threw an error: {} ", it) }
+            findJournalpostResponse.errors.forEach { logger.error("Saf threw an error: {} ", it) }
             return null
         }
 
         if (findJournalpostResponse.data.journalpost.journalstatus == null) {
-            log.error("Failed to retrieve data from Saf journalpostId: $journalpostId")
+            logger.error("Failed to retrieve data from Saf journalpostId: $journalpostId")
             return null
         }
 
@@ -131,14 +131,14 @@ fun dateTimeStringTilLocalDateTime(dateTime: String?, journalpostId: String): Lo
                 .withZoneSameInstant(ZoneOffset.UTC)
                 .toLocalDateTime()
         } catch (e: Exception) {
-            log.error(
+            logger.error(
                 "Journalpost entry does not have a valid datoOpprettet, journalpostId: $journalpostId",
                 e,
             )
             null
         }
     }
-    log.error("Journalpost missing datoOpprettet, journalpostId: $journalpostId")
+    logger.error("Journalpost missing datoOpprettet, journalpostId: $journalpostId")
     return null
 }
 
@@ -146,14 +146,14 @@ fun finnDokumentIdForOcr(dokumentListe: List<Dokument>?, journalpostId: String):
     dokumentListe?.forEach { dokument ->
         dokument.dokumentvarianter.forEach {
             if (it.variantformat.name == "ORIGINAL") {
-                log.info(
+                logger.info(
                     "Found OCR-document dokumentInfoId: ${dokument.dokumentInfoId}, journalpostId: $journalpostId"
                 )
                 return dokument.dokumentInfoId
             }
         }
     }
-    log.info("Not found OCR-document, journalpostId: $journalpostId")
+    logger.info("Not found OCR-document, journalpostId: $journalpostId")
     return null
 }
 
@@ -175,7 +175,7 @@ fun finnDokumentIdForPdf(
             }
 
     if (dokumenter.isNullOrEmpty()) {
-        log.error("Could not find PDF document")
+        logger.error("Could not find PDF document")
         throw RuntimeException("Received a sykmelding without a PDF, journalpostId: $journalpostId")
     }
 
@@ -192,7 +192,7 @@ fun sykmeldingGjelderUtland(
     journalpostId: String,
 ): Boolean {
     if (dokumentListe.isNullOrEmpty()) {
-        log.warn(
+        logger.warn(
             "Missing information regarding document code; assuming a utenlandsk sykmelding, journalpostId: $journalpostId"
         )
         return true
@@ -205,13 +205,13 @@ fun sykmeldingGjelderUtland(
         if (dokumenterMedRiktigId.isNotEmpty()) {
             brevkode = dokumenterMedRiktigId[0].brevkode
             if (brevkode != BREVKODE_NORSK) {
-                log.warn(
+                logger.warn(
                     "Found OCR file with unexpected letter code: $brevkode, journalpostId: $journalpostId"
                 )
             }
         }
     } else {
-        log.info(
+        logger.info(
             "Missing document ID for OCR; attempting to determine letter code from remaining documents, journalpostId: $journalpostId"
         )
         val inneholderUtlandBrevkode: Boolean = dokumentListe.any { dok ->
@@ -229,12 +229,12 @@ fun sykmeldingGjelderUtland(
         }
     }
     return if (brevkode == BREVKODE_UTLAND || brevkode == GAMMEL_BREVKODE_UTLAND) {
-        log.info(
+        logger.info(
             "Sykmelding refers to a utenlandsk sykmelding, brevkode: $brevkode, journalpostId: $journalpostId"
         )
         true
     } else {
-        log.info(
+        logger.info(
             "Sykmelding refers to a innenlands-sykmelding,brevkode: $brevkode journalpostId: $journalpostId"
         )
         false

@@ -52,7 +52,7 @@ class SafDokumentClient(
             }
         when (httpResponse.status) {
             HttpStatusCode.InternalServerError -> {
-                log.error(
+                logger.error(
                     "Saf hentdokument svarte med feilmelding ved henting av ${dokumentFilType}-dokument for sykmeldingId $sykmeldingId"
                 )
                 throw IOException(
@@ -61,7 +61,7 @@ class SafDokumentClient(
             }
 
             NotFound -> {
-                log.error(
+                logger.error(
                     "Saf svarte med svarte med ${dokumentFilType}-dokumentet finnes ikke for sykmeldingId $sykmeldingId"
                 )
                 throw IOException(
@@ -70,7 +70,7 @@ class SafDokumentClient(
             }
 
             else -> {
-                log.info("Hentet ${dokumentFilType}-dokument for for sykmeldingId $sykmeldingId")
+                logger.info("Hentet ${dokumentFilType}-dokument for for sykmeldingId $sykmeldingId")
                 return httpResponse.body<ByteArray>()
             }
         }
