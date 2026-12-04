@@ -15,6 +15,7 @@ This the high level flow of the application
     id5([joark]) --> A[\teamdokumenthandtering.aapen-dok-journalfoering/]
     A[\teamdokumenthandtering.aapen-dok-journalfoering/] --> |Read from topic| id6[tsm-papirmottak]
     id6[tsm-papirmottak] <--> |Fetch journalpostMetdata| id7[saf]
+    id6[tsm-papirmottak] <--> |Fetch journalpost document| id7[saf]
     id6[tsm-papirmottak] <--> |Fetch sykmelder| id8[tsm-behandler]
     id6[tsm-papirmottak] <--> |Fetch pasient| id9[tsm-pdl-cache]
     id6[tsm-papirmottak] <--> |Write to topic| C[\tsm.journalposter/]

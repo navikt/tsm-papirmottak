@@ -23,6 +23,7 @@ dependencies {
     implementation(ktorLibs.client.apache5)
     implementation(ktorLibs.client.contentNegotiation)
     implementation(ktorLibs.client.core)
+    implementation(ktorLibs.client.callId)
 
     implementation(libs.arrow.core)
 

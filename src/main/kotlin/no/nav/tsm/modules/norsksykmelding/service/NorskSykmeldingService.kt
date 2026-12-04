@@ -1,5 +1,6 @@
 package no.nav.tsm.modules.norsksykmelding.service
 
+import arrow.core.getOrElse
 import java.time.LocalDateTime
 import java.util.*
 import no.nav.tsm.core.model.DigitalisertSykmelding
@@ -11,6 +12,9 @@ import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.findActiveIdent
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafDokumentClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentVariantFormat
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
+import no.nav.tsm.modules.norsksykmelding.ocr.service.OcrService
+import no.nav.tsm.modules.norsksykmelding.tsmbehandler.model.Sykmelder
+import no.nav.tsm.modules.norsksykmelding.tsmbehandler.service.TsmBehandlerService
 import no.nav.tsm.sykmelding.ocr.OcrResult
 
 private val logger = logger()
@@ -18,6 +22,7 @@ private val logger = logger()
 class NorskSykmeldingService(
     private val ocrService: OcrService,
     private val safDokumentClient: SafDokumentClient,
+    private val tsmBehandlerService: TsmBehandlerService,
 ) {
 
     suspend fun processSykmelding(
@@ -52,7 +57,17 @@ class NorskSykmeldingService(
 
             when (ocrResult) {
                 is OcrResult.Parsed -> {
-                    val digitalisertSykmelding = toDigitalisertSykmelding(ocrResult, pasient)
+                    val sykmelder =
+                        tsmBehandlerService
+                            .byHpr(ocrResult.sykmelding.behandler.hpr.toString())
+                            .getOrElse { error ->
+                                throw IllegalStateException(
+                                    "Tsmbehandler failed to fetch sykmelder: $error"
+                                )
+                            }
+
+                    val digitalisertSykmelding =
+                        toDigitalisertSykmelding(ocrResult, pasient, sykmelder)
                     val sykmeldingMedJournalpost =
                         toJournalpost(
                             digitalisertSykmelding,
@@ -93,6 +108,7 @@ class NorskSykmeldingService(
     private fun toDigitalisertSykmelding(
         parsed: OcrResult.Parsed,
         pasient: PdlPerson,
+        sykmelder: Sykmelder,
     ): DigitalisertSykmelding {
         TODO("map it  ")
     }

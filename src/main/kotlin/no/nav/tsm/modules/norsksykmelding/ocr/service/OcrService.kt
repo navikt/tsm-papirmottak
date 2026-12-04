@@ -1,4 +1,4 @@
-package no.nav.tsm.modules.norsksykmelding.service
+package no.nav.tsm.modules.norsksykmelding.ocr.service
 
 import no.nav.tsm.ktor.logger
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentInfo

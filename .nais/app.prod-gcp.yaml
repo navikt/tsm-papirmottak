@@ -11,6 +11,7 @@ spec:
         - application: logging
           namespace: nais-system
         - application: tsm-pdl-cache
+        - application: tsm-behandler
       external:
         - host: saf.prod-fss-pub.nais.io
   env:
