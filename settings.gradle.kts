@@ -1,7 +1,7 @@
 rootProject.name = "tsm-papirmottak"
 
 
-val ktorVersion = "3.6.1"
+val ktorVersion = "3.6.2"
 val tsmKtorVersion = "1.3.13"
 
 dependencyResolutionManagement {
