@@ -66,6 +66,8 @@ class NorskSykmeldingService(
                                 )
                             }
 
+                    logger.info("Fetched sykmelder from tsm-behandler with id $sykmeldingId")
+
                     val digitalisertSykmelding =
                         toDigitalisertSykmelding(ocrResult, pasient, sykmelder)
                     val sykmeldingMedJournalpost =
