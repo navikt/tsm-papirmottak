@@ -13,10 +13,10 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import no.nav.tsm.core.Environment
 import no.nav.tsm.core.Runtime
 import no.nav.tsm.ktor.nais.RuntimeCluster
-import kotlin.test.assertNotNull
 
 class SafDokumentClientTest {
 
@@ -153,13 +153,14 @@ class SafDokumentClientTest {
                 environment = environment,
             )
 
-        val documentByteArray = safClient.getDocument(
-            journalpostId = journalpostId,
-            dokumentInfoId = dokumentInfoId,
-            dokumentFilType = dokumentFilType,
-            variantFormat = variantFormat,
-            sykmeldingId = sykmeldingId,
-        )
+        val documentByteArray =
+            safClient.getDocument(
+                journalpostId = journalpostId,
+                dokumentInfoId = dokumentInfoId,
+                dokumentFilType = dokumentFilType,
+                variantFormat = variantFormat,
+                sykmeldingId = sykmeldingId,
+            )
 
         assertNotNull(documentByteArray)
     }
