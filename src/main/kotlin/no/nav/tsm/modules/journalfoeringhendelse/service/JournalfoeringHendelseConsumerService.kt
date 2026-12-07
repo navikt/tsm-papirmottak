@@ -76,10 +76,7 @@ class JournalfoeringHendelseConsumerService(
         }
     }
 
-    private suspend fun hentBrukerId(
-        journalpostMetadata: JournalpostMetadata,
-        journalpostId: String,
-    ) =
+    suspend fun hentBrukerId(journalpostMetadata: JournalpostMetadata, journalpostId: String) =
         journalpostMetadata.bruker.let {
             if (it.id.isNullOrEmpty() || it.type.isNullOrEmpty()) {
                 logger.info(
@@ -109,7 +106,7 @@ class JournalfoeringHendelseConsumerService(
         }
     }
 
-    private fun isRelevantSykmeldingJournalpost(
+    internal fun isRelevantSykmeldingJournalpost(
         tema: String,
         mottaksKanal: String,
         hendelsesType: String,
