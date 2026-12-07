@@ -1,5 +1,6 @@
 package no.nav.tsm.core.model
 
+import no.nav.tsm.diagnoser.Diagnose
 import java.time.LocalDate
 import no.nav.tsm.ktor.logger
 
@@ -50,7 +51,7 @@ data class DigitalisertSykmeldingMedisinskVurdering(
 )
 
 data class DigitalisertSykmeldingDiagnose(
-    val diagnose: DigitalisertSykmeldingDiagnose?,
+    val diagnose: Diagnose?,
     val system: String?,
     val tekst: String?,
 )
@@ -93,20 +94,20 @@ sealed interface DigitalisertSykmeldingAktivitet {
     val fom: LocalDate?
     val tom: LocalDate?
 
-    data class DigitalisertSykmeldingAvventende(
+    data class Avventende(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val innspillTilArbeidsgiver: String?,
     ) : DigitalisertSykmeldingAktivitet
 
-    data class DigitalisertSykmeldingGradert(
+    data class Gradert(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val grad: Int?,
-        val reisetilskudd: Boolean,
+        val reisetilskudd: Boolean?,
     ) : DigitalisertSykmeldingAktivitet
 
-    data class DigitalisertSykmeldingIkkeMulig(
+    data class IkkeMulig(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val medisinskArsak: Boolean?,
@@ -117,13 +118,13 @@ sealed interface DigitalisertSykmeldingAktivitet {
         val arbeidsrelatertArsakBegrunn: String? = null,
     ) : DigitalisertSykmeldingAktivitet
 
-    data class DigitalisertSykmeldingBehandlingsdager(
+    data class Behandlingsdager(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val antallBehandlingsdager: Int?,
     ) : DigitalisertSykmeldingAktivitet
 
-    data class DigitalisertSykmeldingReisetilskudd(
+    data class Reisetilskudd(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
     ) : DigitalisertSykmeldingAktivitet
