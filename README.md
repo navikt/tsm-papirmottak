@@ -1,6 +1,26 @@
 # tsm-papirmottak
-Application for handling papirsykmeldinger
+`tsm-papirmottak` consumes journal entry events for paper sick leave
+certificates, retrieves journal entries from SAF, and attempts to digitize
+Norwegian certificates.
 
+## How tsm-papirmottak works
+
+1. **Filter journal entry events.** The app reads from the Kafka topic
+   `teamdokumenthandtering.aapen-dok-journalfoering`. It processes only events
+   with subject code `SYM`, an intake channel of `SKAN_NETS`, `SKAN_IM`,
+   `NAV_NO`, or `EESSI`, and an event type of `MidlertidigJournalført`,
+   `JournalpostMottatt`, or `TemaEndret`.
+2. **Look up the journal entry in SAF.** The app uses the journalpostId
+   from the event to retrieve metadata. Only entries with status `MOTTATT`
+   or `FEILREGISTRERT` proceed. The letter code in the document metadata
+   determines whether the certificate is treated as Norwegian or foreign.
+3. **Attempt to digitize papirsykmelding.** The app generates a
+   sykmeldingsId and retrieves the `ARKIV` and `ORIGINAL` document variants
+   from SAF. It runs optical character recognition (OCR) only if exactly one
+   of the retrieved variants is a PDF. If parsing succeeds, the app creates a
+   `NASJONAL` record with document references and the digitized certificate.
+   If no parsed result is available, it creates the same type of record with
+   document references but no digitized certificate data (`sykmelding = null`).
 
 ## FlowChart
 This the high level flow of the application
