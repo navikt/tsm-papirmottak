@@ -45,7 +45,10 @@ class JournalfoeringHendelseConsumerService(
             if (journalpostMetadata.jpErIkkeJournalfort) {
 
                 if (journalpostMetadata.gjelderUtland) {
-                    utenlandskSykmeldingService.sendToKafka()
+                    utenlandskSykmeldingService.processSykmelding(
+                        journalpostMetadata = journalpostMetadata,
+                        journalpostId = journalpostId,
+                    )
                 } else {
                     norskSykmeldingService.processSykmelding(
                         journalpostMetadata = journalpostMetadata,
