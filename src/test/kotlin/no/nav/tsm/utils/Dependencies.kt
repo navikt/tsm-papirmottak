@@ -38,7 +38,7 @@ fun ApplicationTestBuilder.configureFullIntegrationTests() {
             )
         }
 
-    coEvery { mockedUtenlandskSykmeldingService.sendToKafka() } answers {}
+    coEvery { mockedUtenlandskSykmeldingService.sendToKafka(any()) } answers {}
     coEvery { mockedNorskSykmeldingService.sendToKafka(any()) } answers {}
 }
 
