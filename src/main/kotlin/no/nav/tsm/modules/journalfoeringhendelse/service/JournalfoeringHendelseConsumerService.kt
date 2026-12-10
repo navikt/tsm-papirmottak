@@ -6,6 +6,8 @@ import no.nav.tsm.modules.journalfoeringhendelse.model.HendelsesType
 import no.nav.tsm.modules.journalfoeringhendelse.model.Mottakskanal
 import no.nav.tsm.modules.journalfoeringhendelse.model.Tema
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafJournalpostClient
+import no.nav.tsm.modules.journalfoeringhendelse.saf.models.BrukerIdType
+import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingService
 import no.nav.tsm.modules.utenlandsksykmelding.service.UtenlandskSykmeldingService
 
@@ -62,7 +64,7 @@ class JournalfoeringHendelseConsumerService(
         }
     }
 
-    suspend fun hentBrukerId(journalpostMetadata: JournalpostMetadata, journalpostId: String) =
+    fun hentBrukerId(journalpostMetadata: JournalpostMetadata, journalpostId: String): String? =
         journalpostMetadata.bruker.let {
             if (it.id.isNullOrEmpty() || it.type.isNullOrEmpty()) {
                 logger.info(
@@ -70,9 +72,7 @@ class JournalfoeringHendelseConsumerService(
                 )
                 null
             } else {
-                hentBrukerIdFraJournalpost(journalpostMetadata)?.let { ident ->
-                    pdlClient.getPerson(ident).getOrElse { null }
-                }
+                hentBrukerIdFraJournalpost(journalpostMetadata)
             }
         }
 
