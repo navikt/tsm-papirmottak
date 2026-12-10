@@ -1,10 +1,8 @@
 package no.nav.tsm.modules.norsksykmelding.service
 
+import java.util.*
 import no.nav.tsm.core.model.*
 import no.nav.tsm.ktor.logger
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlPerson
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.findActiveIdent
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafDokumentClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentInfo
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentMedTittel
@@ -13,7 +11,6 @@ import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
 import no.nav.tsm.modules.norsksykmelding.ocr.service.OcrService
 import no.nav.tsm.sykmelding.model.*
 import no.nav.tsm.sykmelding.ocr.OcrResult
-import java.util.*
 
 private val logger = logger()
 
@@ -22,38 +19,18 @@ class NorskSykmeldingService(
     private val safDokumentClient: SafDokumentClient,
 ) {
 
-    suspend fun processSykmelding(
-        journalpostMetadata: JournalpostMetadata,
-        journalpostId: String,
-        pasient: PdlPerson?,
-    ) {
+    suspend fun processSykmelding(journalpostMetadata: JournalpostMetadata, journalpostId: String) {
         val sykmeldingId = UUID.randomUUID().toString()
         val dokumenter = hentDokumenter(journalpostMetadata, journalpostId, sykmeldingId)
 
-        val aktorId = pasient?.findActiveIdent(PdlIdentgruppe.AKTORID)
-        val ident = pasient?.findActiveIdent(PdlIdentgruppe.FOLKEREGISTERIDENT)
+        val ocrResult = ocrService.tryToParseSykmeldingOcr(dokumenter)
 
-        if (aktorId != null && ident != null) {
-            val ocrResult = ocrService.tryToParseSykmeldingOcr(dokumenter)
-
-            handleParsingResult(
-                ocrResult = ocrResult,
-                pasient = pasient,
-                sykmeldingId = sykmeldingId,
-                journalpostId = journalpostId,
-                journalpostMetadata = journalpostMetadata,
-            )
-        } else {
-            sendToKafka(
-                Nasjonal(
-                    type = SykmeldingJournalpostType.NASJONAL,
-                    journalpostId = journalpostId,
-                    dokumenter = journalpostMetadata.dokumenter,
-                    sykmeldingId = sykmeldingId,
-                    sykmelding = null,
-                )
-            )
-        }
+        handleParsingResult(
+            ocrResult = ocrResult,
+            sykmeldingId = sykmeldingId,
+            journalpostId = journalpostId,
+            journalpostMetadata = journalpostMetadata,
+        )
     }
 
     private suspend fun hentDokumenter(
@@ -77,16 +54,15 @@ class NorskSykmeldingService(
             }
     }
 
-    internal suspend fun handleParsingResult(
+    internal fun handleParsingResult(
         ocrResult: OcrResult,
-        pasient: PdlPerson,
         sykmeldingId: String,
         journalpostId: String,
         journalpostMetadata: JournalpostMetadata,
     ) {
         when (ocrResult) {
             is OcrResult.Parsed -> {
-                val digitalisertSykmelding = toDigitalisertSykmelding(ocrResult, pasient)
+                val digitalisertSykmelding = toDigitalisertSykmelding(ocrResult)
                 val sykmeldingMedJournalpost =
                     toJournalpost(
                         digitalisertSykmelding = digitalisertSykmelding,
@@ -162,7 +138,6 @@ class NorskSykmeldingService(
 
     fun sendToKafka(sykmeldingJournalpost: SykmeldingJournalpost) {
         logger.info("Made it to sendToKafka")
-        // TODO implemented this last
         TODO("Not yet implemented")
     }
 
@@ -181,13 +156,10 @@ class NorskSykmeldingService(
         )
     }
 
-    internal fun toDigitalisertSykmelding(
-        parsed: OcrResult.Parsed,
-        pasient: PdlPerson,
-    ): DigitalisertSykmelding {
+    internal fun toDigitalisertSykmelding(parsed: OcrResult.Parsed): DigitalisertSykmelding {
         return DigitalisertSykmelding(
             syketilfelletStartDato = parsed.sykmelding.syketilfelletStartDato.valueOrNull(),
-            pasient = toPasient(parsed.sykmelding.pasient, pasient),
+            pasient = toPasient(parsed.sykmelding.pasient),
             arbeidsgiver = toDigitalisertSykmeldingArbeidsgiver(parsed.sykmelding.arbeidsgiver),
             medisinskVurdering = toMedisinskVurdering(parsed.sykmelding.medisinskVurdering),
             aktivitet = toAktivitet(parsed.sykmelding.aktivitet),
@@ -196,13 +168,11 @@ class NorskSykmeldingService(
             bistandNav = toBistandNav(parsed.sykmelding.bistandNav),
             meldingTilArbeidsgiver = parsed.sykmelding.meldingTilArbeidsgiver,
             tilbakedatering = toTilbakedatering(parsed.sykmelding.tilbakedatering),
-            behandler = toSykmelder(parsed.sykmelding.behandler),
+            sykmelder = toSykmelder(parsed.sykmelding.behandler),
         )
     }
 
-    private fun toSykmelder(
-        behandler: OcrParserBehandler,
-    ): DigitalisertSykmeldingSykmelder? {
+    private fun toSykmelder(behandler: OcrParserBehandler): DigitalisertSykmeldingSykmelder? {
 
         return DigitalisertSykmeldingSykmelder(
             navn = behandler.navn,
@@ -244,30 +214,13 @@ class NorskSykmeldingService(
         )
     }
 
-    private fun toPasient(
-        pasient: OcrParserPasient,
-        pdlPerson: PdlPerson,
-    ): DigitalisertSykmeldingPasient {
+    private fun toPasient(pasient: OcrParserPasient): DigitalisertSykmeldingPasient {
         return DigitalisertSykmeldingPasient(
-            fnr = finnIdent(pdlPerson, pasient.fnr.value?.text),
+            fnr = pasient.fnr.value?.text,
             fornavn = pasient.fornavn.value?.text,
             etternavn = pasient.etternavn.value?.text,
             navnFastlege = pasient.navnFastlege,
         )
-    }
-
-    private fun finnIdent(pasient: PdlPerson, parsedFnr: String?): String? {
-        // TODO ønsker vi å samanlikne parsa fnr og det i saka? er logikken her då rett ifht return
-        // value ?
-        val ident =
-            pasient.identer
-                .filter { it.gruppe == PdlIdentgruppe.FOLKEREGISTERIDENT }
-                .firstOrNull()
-                ?.ident
-        if (ident != null && parsedFnr != null && ident != parsedFnr) {
-            logger.warn("Mismatch between PDL ident and parsed FNR: PDL=$ident, parsed=$parsedFnr")
-        }
-        return ident ?: parsedFnr
     }
 
     private fun toMedisinskVurdering(
@@ -333,8 +286,10 @@ class NorskSykmeldingService(
             HarArbeidsgiver.EN_ARBEIDSGIVER -> DigitalisertSykmeldingHarArbeidsgiver.EN_ARBEIDSGIVER
             HarArbeidsgiver.INGEN_ARBEIDSGIVER ->
                 DigitalisertSykmeldingHarArbeidsgiver.INGEN_ARBEIDSGIVER
+
             HarArbeidsgiver.FLERE_ARBEIDSGIVERE ->
                 DigitalisertSykmeldingHarArbeidsgiver.FLERE_ARBEIDSGIVERE
+
             null -> null
         }
     }

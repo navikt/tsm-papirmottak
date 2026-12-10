@@ -4,12 +4,10 @@ import io.mockk.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
 import no.nav.tsm.core.model.DigitalisertSykmeldingAktivitet
 import no.nav.tsm.core.model.Nasjonal
 import no.nav.tsm.core.model.SykmeldingJournalpost
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafDokumentClient
 import no.nav.tsm.modules.norsksykmelding.ocr.service.OcrService
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.arkivDokument
@@ -19,7 +17,6 @@ import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.journa
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.ocrSykmelding
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.originalDokument
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.parsed
-import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.pasient
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.sykmeldingId
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.unsuccessfulResults
 import no.nav.tsm.sykmelding.model.CheckboxState
@@ -38,7 +35,7 @@ class NorskSykmeldingServiceTest {
 
     @Test
     fun `maps parsed OCR data to the expected digitalisert sykmelding`() {
-        val actual = service.toDigitalisertSykmelding(parsed, pasient)
+        val actual = service.toDigitalisertSykmelding(parsed)
 
         assertEquals(digitalisertSykmelding, actual)
     }
@@ -93,21 +90,15 @@ class NorskSykmeldingServiceTest {
                 prognose = digitalisertSykmelding.prognose?.copy(arbeidsforEtterPeriode = null),
                 bistandNav = digitalisertSykmelding.bistandNav?.copy(bistandUmiddelbart = null),
                 tilbakedatering = digitalisertSykmelding.tilbakedatering?.copy(kontaktDato = null),
-                behandler = digitalisertSykmelding.behandler?.copy(behandletDato = null),
+                sykmelder = digitalisertSykmelding.sykmelder?.copy(behandletDato = null),
             )
 
-        assertEquals(expected, service.toDigitalisertSykmelding(partial, pasient))
+        assertEquals(expected, service.toDigitalisertSykmelding(partial))
     }
 
     @Test
     fun `publishes a national journalpost for a parsed sykmelding`() = runTest {
-        service.handleParsingResult(
-            parsed,
-            pasient,
-            sykmeldingId,
-            journalpostId,
-            journalpostMetadata,
-        )
+        service.handleParsingResult(parsed, sykmeldingId, journalpostId, journalpostMetadata)
 
         assertEquals<List<SykmeldingJournalpost>>(
             listOf(
@@ -136,13 +127,7 @@ class NorskSykmeldingServiceTest {
         for (result in unsuccessfulResults) {
             clearMocks(service, answers = false)
 
-            service.handleParsingResult(
-                result,
-                pasient,
-                sykmeldingId,
-                journalpostId,
-                journalpostMetadata,
-            )
+            service.handleParsingResult(result, sykmeldingId, journalpostId, journalpostMetadata)
 
             verify(exactly = 1) { service.sendToKafka(expected) }
             verify(exactly = 1) { service.sendToKafka(any()) }
@@ -159,7 +144,7 @@ class NorskSykmeldingServiceTest {
                 sykmeldingId = sykmeldingId,
                 sykmelding =
                     digitalisertSykmelding.copy(
-                        behandler = digitalisertSykmelding.behandler?.copy(hpr = null)
+                        sykmelder = digitalisertSykmelding.sykmelder?.copy(hpr = null)
                     ),
             )
 
@@ -173,7 +158,6 @@ class NorskSykmeldingServiceTest {
 
             service.handleParsingResult(
                 withoutHpr,
-                pasient,
                 sykmeldingId,
                 journalpostId,
                 journalpostMetadata,
@@ -211,7 +195,7 @@ class NorskSykmeldingServiceTest {
             ocrService.tryToParseSykmeldingOcr(mapOf(arkivDokument to pdf, originalDokument to xml))
         } returns parsed
 
-        service.processSykmelding(journalpostMetadata, journalpostId, pasient)
+        service.processSykmelding(journalpostMetadata, journalpostId)
 
         val message = assertIs<Nasjonal>(published.single())
         assertEquals(
@@ -229,34 +213,4 @@ class NorskSykmeldingServiceTest {
             ocrService.tryToParseSykmeldingOcr(mapOf(arkivDokument to pdf, originalDokument to xml))
         }
     }
-
-    @Test
-    fun `publishes without sykmelding and skips OCR when active patient identifiers are missing`() =
-        runTest {
-            coEvery { safDokumentClient.getDocument(any(), any(), any(), any(), any()) } returns
-                byteArrayOf(1)
-            val patients =
-                listOf(null, pasient.copy(identer = emptyList())) +
-                    listOf(PdlIdentgruppe.AKTORID, PdlIdentgruppe.FOLKEREGISTERIDENT).map { group ->
-                        pasient.copy(
-                            identer =
-                                pasient.identer.map {
-                                    if (it.gruppe == group) it.copy(historisk = true) else it
-                                }
-                        )
-                    }
-
-            for (patient in patients) {
-                service.processSykmelding(journalpostMetadata, journalpostId, patient)
-            }
-
-            assertEquals(patients.size, published.size)
-            published.forEach { message ->
-                val nasjonal = assertIs<Nasjonal>(message)
-                assertEquals(journalpostId, nasjonal.journalpostId)
-                assertEquals(journalpostMetadata.dokumenter, nasjonal.dokumenter)
-                assertNull(nasjonal.sykmelding)
-            }
-            verify(exactly = 0) { ocrService.tryToParseSykmeldingOcr(any()) }
-        }
 }

@@ -4,12 +4,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import no.nav.tsm.core.model.*
 import no.nav.tsm.diagnoser.ICPC2
-import no.nav.tsm.ktor.core.SimpleNavn
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdent
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlPerson
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.*
-import no.nav.tsm.modules.norsksykmelding.tsmbehandler.model.Sykmelder
 import no.nav.tsm.sykmelding.model.*
 import no.nav.tsm.sykmelding.ocr.OcrResult
 
@@ -18,25 +13,6 @@ internal object NorskSykmeldingTestData {
     const val sykmeldingId = "f1b6dc29-94dc-41cb-8236-c2a18599e05e"
     const val fnr = "12345678910"
     const val hpr = "1234567"
-
-    val pasient =
-        PdlPerson(
-            foedselsdato = LocalDate.of(1990, 1, 1),
-            identer =
-                listOf(
-                    PdlIdent(fnr, PdlIdentgruppe.FOLKEREGISTERIDENT, historisk = false),
-                    PdlIdent("test-aktor-id", PdlIdentgruppe.AKTORID, historisk = false),
-                ),
-        )
-
-    val sykmelder =
-        Sykmelder.MedSuspensjon(
-            hpr = hpr,
-            navn = SimpleNavn(fornavn = "Test", mellomnavn = null, etternavn = "Lege"),
-            godkjenninger = emptyList(),
-            ident = "10987654321",
-            suspendert = false,
-        )
 
     val arkivDokument =
         DokumentInfo(
@@ -222,7 +198,7 @@ internal object NorskSykmeldingTestData {
                     LocalDate.of(2026, 12, 1),
                     "Kontaktet legekontoret",
                 ),
-            behandler =
+            sykmelder =
                 DigitalisertSykmeldingSykmelder(
                     navn = "Test Lege",
                     hpr = hpr,

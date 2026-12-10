@@ -18,7 +18,6 @@ class JournalfoeringHendelseConsumerServiceTest {
     private val journalfoeringHendelseConsumerService =
         JournalfoeringHendelseConsumerService(
             safjournalpostClient = safJournalpostClient,
-            pdlClient = mockk(),
             utenlandskSykmeldingService = mockk(),
             norskSykmeldingService = mockk(),
         )

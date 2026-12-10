@@ -7,8 +7,6 @@ import no.nav.tsm.core.Environment
 import no.nav.tsm.ktor.di.dynamicDependencies
 import no.nav.tsm.ktor.kafka.consumer.KafkaConsumer
 import no.nav.tsm.modules.journalfoeringhendelse.avro.JournalfoeringHendelseAvroTopic
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.PdlClient
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.PdlTokenClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafJournalpostClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafTokenClient
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingService
@@ -17,35 +15,21 @@ import no.nav.tsm.modules.utenlandsksykmelding.service.UtenlandskSykmeldingServi
 fun Application.configureJournalfoeringHendelse() {
 
     dynamicDependencies {
-        local {
-            provide(SafTokenClient.Local::class)
-            provide(PdlTokenClient.Local::class)
-        }
-        cloud {
-            provide(SafTokenClient.Remote::class)
-            provide(PdlTokenClient.Remote::class)
-        }
+        local { provide(SafTokenClient.Local::class) }
+        cloud { provide(SafTokenClient.Remote::class) }
     }
 
     dependencies { provide(SafJournalpostClient::class) }
-    dependencies { provide(PdlClient::class) }
 
     val safJournalpostClient: SafJournalpostClient by dependencies
-    val pdlClient: PdlClient by dependencies
     val utenlandskSykmeldingService: UtenlandskSykmeldingService by dependencies
     val norskSykmeldingService: NorskSykmeldingService by dependencies
 
-    configureConsumer(
-        safJournalpostClient,
-        pdlClient,
-        utenlandskSykmeldingService,
-        norskSykmeldingService,
-    )
+    configureConsumer(safJournalpostClient, utenlandskSykmeldingService, norskSykmeldingService)
 }
 
 private fun Application.configureConsumer(
     safJournalpostClient: SafJournalpostClient,
-    pdlClient: PdlClient,
     utenlandskSykmeldingService: UtenlandskSykmeldingService,
     norskSykmeldingService: NorskSykmeldingService,
 ) {
@@ -56,7 +40,6 @@ private fun Application.configureConsumer(
         JournalfoeringHendelseAvroTopic(
             environment.config.config("kafka.schemaRegistry"),
             safJournalpostClient,
-            pdlClient,
             utenlandskSykmeldingService,
             norskSykmeldingService,
         )

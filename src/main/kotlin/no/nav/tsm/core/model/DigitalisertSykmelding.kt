@@ -1,7 +1,7 @@
 package no.nav.tsm.core.model
 
-import no.nav.tsm.diagnoser.Diagnose
 import java.time.LocalDate
+import no.nav.tsm.diagnoser.Diagnose
 import no.nav.tsm.ktor.logger
 
 private val logger = logger()
@@ -17,7 +17,7 @@ data class DigitalisertSykmelding(
     val bistandNav: DigitalisertSykmeldingBistandNav?,
     val meldingTilArbeidsgiver: String?,
     val tilbakedatering: DigitalisertSykmeldingTilbakedatering?,
-    val behandler: DigitalisertSykmeldingSykmelder?,
+    val sykmelder: DigitalisertSykmeldingSykmelder?,
 )
 
 data class DigitalisertSykmeldingPasient(
@@ -124,10 +124,8 @@ sealed interface DigitalisertSykmeldingAktivitet {
         val antallBehandlingsdager: Int?,
     ) : DigitalisertSykmeldingAktivitet
 
-    data class Reisetilskudd(
-        override val fom: LocalDate?,
-        override val tom: LocalDate?,
-    ) : DigitalisertSykmeldingAktivitet
+    data class Reisetilskudd(override val fom: LocalDate?, override val tom: LocalDate?) :
+        DigitalisertSykmeldingAktivitet
 }
 
 enum class DigitalisertSykmeldingMedisinskArsakType {
