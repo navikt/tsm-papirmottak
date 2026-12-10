@@ -5,7 +5,23 @@ Application for handling papirsykmeldinger
 ## FlowChart
 This the high level flow of the application
 ```mermaid
-  graph TD
+  flowchart LR
+      subgraph Iron Mountain
+          papirsykmelding
+          id1(Iron Mountain Skanner)
+          id2(Scanned documents file area)
+      end
+    subgraph Team Dokumenthandtering
+        id3([Skanmothelse])
+        id4([Skanmotovrig])
+        id5([joark])
+        id7[saf]
+        A[\teamdokumenthandtering.aapen-dok-journalfoering/]
+    end
+    subgraph TSM
+        id6[tsm-papirmottak]
+        C[\tsm.journalposter/]
+      end
     papirsykmelding --> id1(Iron Mountain Skanner)
     id1(Iron Mountain Skanner) --> id2(Scanned documents file area)
     id2(Scanned documents file area) --> id3([Skanmothelse])

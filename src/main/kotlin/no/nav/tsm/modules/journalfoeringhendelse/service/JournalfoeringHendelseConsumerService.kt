@@ -62,7 +62,37 @@ class JournalfoeringHendelseConsumerService(
         }
     }
 
-    private fun isRelevantSykmeldingJournalpost(
+    suspend fun hentBrukerId(journalpostMetadata: JournalpostMetadata, journalpostId: String) =
+        journalpostMetadata.bruker.let {
+            if (it.id.isNullOrEmpty() || it.type.isNullOrEmpty()) {
+                logger.info(
+                    "Mottatt papirsykmelding der bruker mangler journalpost: $journalpostId"
+                )
+                null
+            } else {
+                hentBrukerIdFraJournalpost(journalpostMetadata)?.let { ident ->
+                    pdlClient.getPerson(ident).getOrElse { null }
+                }
+            }
+        }
+
+    private fun hentBrukerIdFraJournalpost(journalpost: JournalpostMetadata): String? {
+        val bruker = journalpost.bruker
+        val brukerId =
+            bruker.id
+                ?: throw IllegalStateException(
+                    "Journalpost missing brukerId; this should not be able to happen"
+                )
+        return if (
+            bruker.type == BrukerIdType.AKTOERID.name || bruker.type == BrukerIdType.FNR.name
+        ) {
+            brukerId
+        } else {
+            null
+        }
+    }
+
+    internal fun isRelevantSykmeldingJournalpost(
         tema: String,
         mottaksKanal: String,
         hendelsesType: String,
