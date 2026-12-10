@@ -1,6 +1,7 @@
 package no.nav.tsm.core.model
 
 import java.time.LocalDate
+import no.nav.tsm.diagnoser.Diagnose
 import no.nav.tsm.ktor.logger
 
 private val logger = logger()
@@ -16,7 +17,7 @@ data class DigitalisertSykmelding(
     val bistandNav: DigitalisertSykmeldingBistandNav?,
     val meldingTilArbeidsgiver: String?,
     val tilbakedatering: DigitalisertSykmeldingTilbakedatering?,
-    val behandler: DigitalisertSykmeldingBehandler?,
+    val sykmelder: DigitalisertSykmeldingSykmelder?,
 )
 
 data class DigitalisertSykmeldingPasient(
@@ -50,7 +51,7 @@ data class DigitalisertSykmeldingMedisinskVurdering(
 )
 
 data class DigitalisertSykmeldingDiagnose(
-    val diagnose: DigitalisertSykmeldingDiagnose?,
+    val diagnose: Diagnose?,
     val system: String?,
     val tekst: String?,
 )
@@ -93,20 +94,20 @@ sealed interface DigitalisertSykmeldingAktivitet {
     val fom: LocalDate?
     val tom: LocalDate?
 
-    data class DigitalisertSykmeldingAvventende(
+    data class Avventende(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val innspillTilArbeidsgiver: String?,
     ) : DigitalisertSykmeldingAktivitet
 
-    data class DigitalisertSykmeldingGradert(
+    data class Gradert(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val grad: Int?,
-        val reisetilskudd: Boolean,
+        val reisetilskudd: Boolean?,
     ) : DigitalisertSykmeldingAktivitet
 
-    data class DigitalisertSykmeldingIkkeMulig(
+    data class IkkeMulig(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val medisinskArsak: Boolean?,
@@ -117,16 +118,14 @@ sealed interface DigitalisertSykmeldingAktivitet {
         val arbeidsrelatertArsakBegrunn: String? = null,
     ) : DigitalisertSykmeldingAktivitet
 
-    data class DigitalisertSykmeldingBehandlingsdager(
+    data class Behandlingsdager(
         override val fom: LocalDate?,
         override val tom: LocalDate?,
         val antallBehandlingsdager: Int?,
     ) : DigitalisertSykmeldingAktivitet
 
-    data class DigitalisertSykmeldingReisetilskudd(
-        override val fom: LocalDate?,
-        override val tom: LocalDate?,
-    ) : DigitalisertSykmeldingAktivitet
+    data class Reisetilskudd(override val fom: LocalDate?, override val tom: LocalDate?) :
+        DigitalisertSykmeldingAktivitet
 }
 
 enum class DigitalisertSykmeldingMedisinskArsakType {
@@ -168,7 +167,7 @@ enum class DigitalisertSykmeldingArbeidsrelatertArsakType {
 }
 
 data class DigitalisertSykmeldingPrognose(
-    val arbeidsforEtterPeriode: Boolean,
+    val arbeidsforEtterPeriode: Boolean?,
     val hensynArbeidsplassen: String?,
 )
 
@@ -188,7 +187,7 @@ data class DigitalisertSykmeldingTilbakedatering(
     val begrunnelse: String?,
 )
 
-data class DigitalisertSykmeldingBehandler(
+data class DigitalisertSykmeldingSykmelder(
     val navn: String?,
     val hpr: String?,
     val telefon: String?,

@@ -1,28 +1,20 @@
 package no.nav.tsm.modules.journalfoeringhendelse.service
 
-import arrow.core.getOrElse
 import no.nav.joarkjournalfoeringhendelser.JournalfoeringHendelseRecord
 import no.nav.tsm.ktor.logger
-import no.nav.tsm.ktor.teamLogger
 import no.nav.tsm.modules.journalfoeringhendelse.model.HendelsesType
 import no.nav.tsm.modules.journalfoeringhendelse.model.Mottakskanal
 import no.nav.tsm.modules.journalfoeringhendelse.model.Tema
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.PdlClient
-import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafJournalpostClient
-import no.nav.tsm.modules.journalfoeringhendelse.saf.models.BrukerIdType
-import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingService
 import no.nav.tsm.modules.utenlandsksykmelding.service.UtenlandskSykmeldingService
 
 class JournalfoeringHendelseConsumerService(
     private val safjournalpostClient: SafJournalpostClient,
-    private val pdlClient: PdlClient,
     private val utenlandskSykmeldingService: UtenlandskSykmeldingService,
     private val norskSykmeldingService: NorskSykmeldingService,
 ) {
     private val logger = logger()
-    private val teamlogger = teamLogger()
     private val temaSym = Tema.SYM
 
     suspend fun handleRecord(record: JournalfoeringHendelseRecord) {
@@ -49,11 +41,6 @@ class JournalfoeringHendelseConsumerService(
             )
 
             if (journalpostMetadata.jpErIkkeJournalfort) {
-                val pasient = hentBrukerId(journalpostMetadata, journalpostId)
-
-                teamlogger.info(
-                    "Got PDL person ident ${pasient?.identer?.first { !it.historisk && it.gruppe == PdlIdentgruppe.FOLKEREGISTERIDENT }?.ident} for journalpostId: $journalpostId"
-                )
 
                 if (journalpostMetadata.gjelderUtland) {
                     utenlandskSykmeldingService.sendToKafka()
@@ -61,7 +48,6 @@ class JournalfoeringHendelseConsumerService(
                     norskSykmeldingService.processSykmelding(
                         journalpostMetadata = journalpostMetadata,
                         journalpostId = journalpostId,
-                        pasient = pasient,
                     )
                 }
             } else {
