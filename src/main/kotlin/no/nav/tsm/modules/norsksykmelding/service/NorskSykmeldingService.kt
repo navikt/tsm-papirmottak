@@ -1,52 +1,25 @@
 package no.nav.tsm.modules.norsksykmelding.service
 
-import arrow.core.getOrElse
-import java.time.LocalDateTime
-import java.util.*
-import no.nav.tsm.core.model.DigitalisertSykmelding
-import no.nav.tsm.core.model.DigitalisertSykmeldingAktivitet
-import no.nav.tsm.core.model.DigitalisertSykmeldingAnnenFraversArsak
-import no.nav.tsm.core.model.DigitalisertSykmeldingArbeidsgiver
-import no.nav.tsm.core.model.DigitalisertSykmeldingArbeidsrelatertArsakType
-import no.nav.tsm.core.model.DigitalisertSykmeldingDiagnose
-import no.nav.tsm.core.model.DigitalisertSykmeldingHarArbeidsgiver
-import no.nav.tsm.core.model.DigitalisertSykmeldingLovfestetFravaersgrunn
-import no.nav.tsm.core.model.DigitalisertSykmeldingMedisinskArsakType
-import no.nav.tsm.core.model.DigitalisertSykmeldingMedisinskVurdering
-import no.nav.tsm.core.model.DigitalisertSykmeldingPasient
-import no.nav.tsm.core.model.SykmeldingJournalpost
-import no.nav.tsm.core.model.SykmeldingJournalpostType
-import no.nav.tsm.core.model.Ukjent
+import no.nav.tsm.core.model.*
 import no.nav.tsm.ktor.logger
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlIdentgruppe
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.PdlPerson
 import no.nav.tsm.modules.journalfoeringhendelse.pdl.models.findActiveIdent
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafDokumentClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentInfo
+import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentMedTittel
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentVariantFormat
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.JournalpostMetadata
 import no.nav.tsm.modules.norsksykmelding.ocr.service.OcrService
-import no.nav.tsm.modules.norsksykmelding.tsmbehandler.model.Sykmelder
-import no.nav.tsm.modules.norsksykmelding.tsmbehandler.service.TsmBehandlerService
-import no.nav.tsm.sykmelding.model.CheckboxState
-import no.nav.tsm.sykmelding.model.HarArbeidsgiver
-import no.nav.tsm.sykmelding.model.OcrParserAktivitet
-import no.nav.tsm.sykmelding.model.OcrParserAnnenFraversArsak
-import no.nav.tsm.sykmelding.model.OcrParserArbeidsgiver
-import no.nav.tsm.sykmelding.model.OcrParserDiagnose
-import no.nav.tsm.sykmelding.model.OcrParserMedisinskVurdering
-import no.nav.tsm.sykmelding.model.OcrParserPasient
-import no.nav.tsm.sykmelding.model.valueOrNull
+import no.nav.tsm.sykmelding.model.*
 import no.nav.tsm.sykmelding.ocr.OcrResult
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import java.util.*
 
 private val logger = logger()
 
 class NorskSykmeldingService(
     private val ocrService: OcrService,
     private val safDokumentClient: SafDokumentClient,
-    private val tsmBehandlerService: TsmBehandlerService,
 ) {
 
     suspend fun processSykmelding(
@@ -65,21 +38,19 @@ class NorskSykmeldingService(
 
             handleParsingResult(
                 ocrResult = ocrResult,
-                aktorId = aktorId,
-                ident = ident,
                 pasient = pasient,
                 sykmeldingId = sykmeldingId,
                 journalpostId = journalpostId,
-                journalpostMetadata = journalpostMetadata
+                journalpostMetadata = journalpostMetadata,
             )
-
         } else {
             sendToKafka(
-                Ukjent(
-                    type = SykmeldingJournalpostType.UKJENT,
+                Nasjonal(
+                    type = SykmeldingJournalpostType.NASJONAL,
                     journalpostId = journalpostId,
                     dokumenter = journalpostMetadata.dokumenter,
-                    sykmeldingId = sykmeldingId
+                    sykmeldingId = sykmeldingId,
+                    sykmelding = null,
                 )
             )
         }
@@ -88,12 +59,12 @@ class NorskSykmeldingService(
     private suspend fun hentDokumenter(
         journalpostMetadata: JournalpostMetadata,
         journalpostId: String,
-        sykmeldingId: String
+        sykmeldingId: String,
     ): Map<DokumentInfo, ByteArray> {
         return journalpostMetadata.alleDokumenter
             .filter {
                 it.variantFormat == DokumentVariantFormat.ARKIV ||
-                        it.variantFormat == DokumentVariantFormat.ORIGINAL
+                    it.variantFormat == DokumentVariantFormat.ORIGINAL
             }
             .associateWith {
                 safDokumentClient.getDocument(
@@ -104,92 +75,85 @@ class NorskSykmeldingService(
                     sykmeldingId,
                 )
             }
-
     }
 
-    private suspend fun handleParsingResult(
+    internal suspend fun handleParsingResult(
         ocrResult: OcrResult,
-        aktorId: String,
-        ident: String,
         pasient: PdlPerson,
         sykmeldingId: String,
         journalpostId: String,
         journalpostMetadata: JournalpostMetadata,
     ) {
-        val datoOpprettet = journalpostMetadata.datoOpprettet
-
         when (ocrResult) {
             is OcrResult.Parsed -> {
-                val sykmelder =
-                    tsmBehandlerService
-                        .byHpr(ocrResult.sykmelding.behandler.hpr.toString())
-                        .getOrElse { error ->
-                            throw IllegalStateException(
-                                "Tsmbehandler failed to fetch sykmelder: $error"
-                            )
-                        }
-
-                logger.info("Fetched sykmelder from tsm-behandler with id $sykmeldingId")
-
-                val digitalisertSykmelding =
-                    toDigitalisertSykmelding(ocrResult, pasient, sykmelder)
+                val digitalisertSykmelding = toDigitalisertSykmelding(ocrResult, pasient)
                 val sykmeldingMedJournalpost =
                     toJournalpost(
-                        digitalisertSykmelding,
-                        sykmeldingId,
-                        pasient,
-                        datoOpprettet,
-                        journalpostId,
-                        aktorId,
-                        ident,
+                        digitalisertSykmelding = digitalisertSykmelding,
+                        sykmeldingId = sykmeldingId,
+                        journalpostId = journalpostId,
+                        dokumenter = journalpostMetadata.dokumenter,
                     )
+                logger.info("Successfully parsed OCR result for sykmelding with id $sykmeldingId")
                 sendToKafka(sykmeldingMedJournalpost)
             }
 
             is OcrResult.Failed -> {
-                logger.info("OCR parsing failed for sykmelding with id $sykmeldingId. Creating SykmeldingJournalpost as type: UKJENT")
+                logger.info(
+                    "OCR parsing failed for sykmelding with id $sykmeldingId. Creating SykmeldingJournalpost as type: NASJONAL, but sykmelding == null"
+                )
                 sendToKafka(
-                    Ukjent(
-                        type = SykmeldingJournalpostType.UKJENT,
+                    Nasjonal(
+                        type = SykmeldingJournalpostType.NASJONAL,
                         journalpostId = journalpostId,
                         dokumenter = journalpostMetadata.dokumenter,
-                        sykmeldingId = sykmeldingId
+                        sykmeldingId = sykmeldingId,
+                        sykmelding = null,
                     )
                 )
             }
 
             is OcrResult.NotYetSupported -> {
-                logger.info("OCR parsing not yet supported for sykmelding with id $sykmeldingId. Creating SykmeldingJournalpost as type: UKJENT")
+                logger.info(
+                    "OCR parsing not yet supported for sykmelding with id $sykmeldingId. Creating SykmeldingJournalpost as type: NASJONAL, but sykmelding == null"
+                )
                 sendToKafka(
-                    Ukjent(
-                        type = SykmeldingJournalpostType.UKJENT,
+                    Nasjonal(
+                        type = SykmeldingJournalpostType.NASJONAL,
                         journalpostId = journalpostId,
                         dokumenter = journalpostMetadata.dokumenter,
-                        sykmeldingId = sykmeldingId
+                        sykmeldingId = sykmeldingId,
+                        sykmelding = null,
                     )
                 )
             }
 
             is OcrResult.NoMatch -> {
-                logger.info("OCR parsing resulted in no match for sykmelding with id $sykmeldingId. Creating SykmeldingJournalpost as type: UKJENT")
+                logger.info(
+                    "OCR parsing resulted in no match for sykmelding with id $sykmeldingId. Creating SykmeldingJournalpost as type: NASJONAL, but sykmelding == null"
+                )
                 sendToKafka(
-                    Ukjent(
-                        type = SykmeldingJournalpostType.UKJENT,
+                    Nasjonal(
+                        type = SykmeldingJournalpostType.NASJONAL,
                         journalpostId = journalpostId,
                         dokumenter = journalpostMetadata.dokumenter,
-                        sykmeldingId = sykmeldingId
+                        sykmeldingId = sykmeldingId,
+                        sykmelding = null,
                     )
                 )
             }
 
             is OcrResult.TooManyPages -> {
-                logger.info("OCR parsing resulted in too many pages for sykmelding with id $sykmeldingId. Creating SykmeldingJournalpost as type: UKJENT")
+                logger.info(
+                    "OCR parsing resulted in too many pages for sykmelding with id $sykmeldingId. Creating SykmeldingJournalpost as type: NASJONAL, but sykmelding == null"
+                )
                 sendToKafka(
-                    Ukjent(
-                        type = SykmeldingJournalpostType.UKJENT,
+                    Nasjonal(
+                        type = SykmeldingJournalpostType.NASJONAL,
                         journalpostId = journalpostId,
                         dokumenter = journalpostMetadata.dokumenter,
-                        sykmeldingId = sykmeldingId
+                        sykmeldingId = sykmeldingId,
+                        sykmelding = null,
                     )
                 )
             }
@@ -205,160 +169,229 @@ class NorskSykmeldingService(
     private fun toJournalpost(
         digitalisertSykmelding: DigitalisertSykmelding,
         sykmeldingId: String,
-        pasient: PdlPerson,
-        datoOpprettet: LocalDateTime?,
         journalpostId: String,
-        aktorId: String,
-        fnr: String,
-    ): SykmeldingJournalpost {
-        TODO("map it")
+        dokumenter: List<DokumentMedTittel>,
+    ): Nasjonal {
+        return Nasjonal(
+            type = SykmeldingJournalpostType.NASJONAL,
+            journalpostId = journalpostId,
+            dokumenter = dokumenter,
+            sykmeldingId = sykmeldingId,
+            sykmelding = digitalisertSykmelding,
+        )
     }
 
-    private fun toDigitalisertSykmelding(
+    internal fun toDigitalisertSykmelding(
         parsed: OcrResult.Parsed,
         pasient: PdlPerson,
-        sykmelder: Sykmelder,
     ): DigitalisertSykmelding {
         return DigitalisertSykmelding(
-            syketilfelletStartDato = parsed.sykmelding.syketilfelletStartDato?.text?.let {
-                LocalDate.parse(
-                    it,
-                    DateTimeFormatter.ISO_DATE
-                )
-            },
+            syketilfelletStartDato = parsed.sykmelding.syketilfelletStartDato.valueOrNull(),
             pasient = toPasient(parsed.sykmelding.pasient, pasient),
             arbeidsgiver = toDigitalisertSykmeldingArbeidsgiver(parsed.sykmelding.arbeidsgiver),
             medisinskVurdering = toMedisinskVurdering(parsed.sykmelding.medisinskVurdering),
             aktivitet = toAktivitet(parsed.sykmelding.aktivitet),
-            prognose = TODO(),
-            tiltak = TODO(),
-            bistandNav = TODO(),
-            meldingTilArbeidsgiver = TODO(),
-            tilbakedatering = TODO(),
-            behandler = TODO()
+            prognose = toPrognose(parsed.sykmelding.prognose),
+            tiltak = toTiltak(parsed.sykmelding.tiltak),
+            bistandNav = toBistandNav(parsed.sykmelding.bistandNav),
+            meldingTilArbeidsgiver = parsed.sykmelding.meldingTilArbeidsgiver,
+            tilbakedatering = toTilbakedatering(parsed.sykmelding.tilbakedatering),
+            behandler = toSykmelder(parsed.sykmelding.behandler),
         )
-
     }
 
-    private fun toPasient(pasient: OcrParserPasient, pdlPerson: PdlPerson): DigitalisertSykmeldingPasient {
+    private fun toSykmelder(
+        behandler: OcrParserBehandler,
+    ): DigitalisertSykmeldingSykmelder? {
+
+        return DigitalisertSykmeldingSykmelder(
+            navn = behandler.navn,
+            hpr = behandler.hpr.valueOrNull(),
+            telefon = behandler.telefon.valueOrNull(),
+            adresse = behandler.adresse,
+            behandletDato = behandler.behandletDato.valueOrNull(),
+        )
+    }
+
+    private fun toTilbakedatering(
+        tilbakedatering: OcrParserTilbakedatering
+    ): DigitalisertSykmeldingTilbakedatering? {
+        return DigitalisertSykmeldingTilbakedatering(
+            kontaktDato = tilbakedatering.kontaktDato.valueOrNull(),
+            begrunnelse = tilbakedatering.begrunnelse,
+        )
+    }
+
+    private fun toBistandNav(bistandNav: OcrParserBistandNav): DigitalisertSykmeldingBistandNav? {
+        return DigitalisertSykmeldingBistandNav(
+            bistandUmiddelbart = isCheckboxChecked(bistandNav.bistandUmiddelbart),
+            beskrivBistand = bistandNav.beskrivBistand,
+        )
+    }
+
+    private fun toTiltak(tiltak: OcrParserTiltak): DigitalisertSykmeldingTiltak? {
+        return DigitalisertSykmeldingTiltak(
+            tiltakArbeidsplassen = tiltak.tiltakArbeidsplassen,
+            tiltakNav = tiltak.tiltakNav,
+            andreTiltak = tiltak.andreTiltak,
+        )
+    }
+
+    private fun toPrognose(prognose: OcrParserPrognose): DigitalisertSykmeldingPrognose? {
+        return DigitalisertSykmeldingPrognose(
+            arbeidsforEtterPeriode = isCheckboxChecked(prognose.arbeidsforEtterPeriode),
+            hensynArbeidsplassen = prognose.hensynArbeidsplassen,
+        )
+    }
+
+    private fun toPasient(
+        pasient: OcrParserPasient,
+        pdlPerson: PdlPerson,
+    ): DigitalisertSykmeldingPasient {
         return DigitalisertSykmeldingPasient(
             fnr = finnIdent(pdlPerson, pasient.fnr.value?.text),
             fornavn = pasient.fornavn.value?.text,
             etternavn = pasient.etternavn.value?.text,
-            navnFastlege = pasient.navnFastlege
+            navnFastlege = pasient.navnFastlege,
         )
     }
 
     private fun finnIdent(pasient: PdlPerson, parsedFnr: String?): String? {
-        //TODO ønsker vi å samanlikne parsa fnr og det i saka? er logikken her då rett ifht return value ?
-        val ident = pasient.identer.filter { it.gruppe == PdlIdentgruppe.FOLKEREGISTERIDENT }.firstOrNull()?.ident
+        // TODO ønsker vi å samanlikne parsa fnr og det i saka? er logikken her då rett ifht return
+        // value ?
+        val ident =
+            pasient.identer
+                .filter { it.gruppe == PdlIdentgruppe.FOLKEREGISTERIDENT }
+                .firstOrNull()
+                ?.ident
         if (ident != null && parsedFnr != null && ident != parsedFnr) {
             logger.warn("Mismatch between PDL ident and parsed FNR: PDL=$ident, parsed=$parsedFnr")
         }
         return ident ?: parsedFnr
     }
 
-    private fun toMedisinskVurdering(medisinskVurdering: OcrParserMedisinskVurdering): DigitalisertSykmeldingMedisinskVurdering? {
+    private fun toMedisinskVurdering(
+        medisinskVurdering: OcrParserMedisinskVurdering
+    ): DigitalisertSykmeldingMedisinskVurdering? {
         return DigitalisertSykmeldingMedisinskVurdering(
-            hovedDiagnose = DigitalisertSykmeldingDiagnose(
-                diagnose = medisinskVurdering.hovedDiagnose?.diagnose.valueOrNull(),
-                system = medisinskVurdering.hovedDiagnose?.system,
-                tekst = medisinskVurdering.hovedDiagnose?.tekst
-            ),
+            hovedDiagnose =
+                DigitalisertSykmeldingDiagnose(
+                    diagnose = medisinskVurdering.hovedDiagnose?.diagnose.valueOrNull(),
+                    system = medisinskVurdering.hovedDiagnose?.system,
+                    tekst = medisinskVurdering.hovedDiagnose?.tekst,
+                ),
             biDiagnoser = toBidiagnoser(medisinskVurdering.biDiagnoser),
             annenFraversArsak = toAnnenFraversArsak(medisinskVurdering.annenFraversArsak),
             svangerskap = isCheckboxChecked(medisinskVurdering.svangerskap),
             yrkesskade = isCheckboxChecked(medisinskVurdering.yrkesskade),
-            yrkesskadeDato = medisinskVurdering.yrkesskadeDato?.text?.let {
-                LocalDate.parse(
-                    it,
-                    DateTimeFormatter.ISO_DATE
-                )
-            },
-            skjermetForPasient = isCheckboxChecked(medisinskVurdering.skjermetForPasient)
+            yrkesskadeDato = medisinskVurdering.yrkesskadeDato.valueOrNull(),
+            skjermetForPasient = isCheckboxChecked(medisinskVurdering.skjermetForPasient),
         )
     }
 
-    private fun toAnnenFraversArsak(annenFraversArsak: OcrParserAnnenFraversArsak?): DigitalisertSykmeldingAnnenFraversArsak? {
+    private fun toAnnenFraversArsak(
+        annenFraversArsak: OcrParserAnnenFraversArsak?
+    ): DigitalisertSykmeldingAnnenFraversArsak? {
         if (annenFraversArsak == null) return null
         return DigitalisertSykmeldingAnnenFraversArsak(
-            arsak = annenFraversArsak.arsak.map { arsak ->
-                DigitalisertSykmeldingLovfestetFravaersgrunn.valueOf(arsak.name)
-            },
+            arsak =
+                annenFraversArsak.arsak.map { arsak ->
+                    DigitalisertSykmeldingLovfestetFravaersgrunn.valueOf(arsak.name)
+                },
             beskrivelse = annenFraversArsak.beskrivelse,
-            tekst = annenFraversArsak.tekst
+            tekst = annenFraversArsak.tekst,
         )
     }
 
-    private fun toBidiagnoser(biDiagnoser: List<OcrParserDiagnose>): List<DigitalisertSykmeldingDiagnose?> {
+    private fun toBidiagnoser(
+        biDiagnoser: List<OcrParserDiagnose>
+    ): List<DigitalisertSykmeldingDiagnose?> {
         return biDiagnoser.map {
             DigitalisertSykmeldingDiagnose(
                 diagnose = it.diagnose.valueOrNull(),
                 system = it.system,
-                tekst = it.tekst
+                tekst = it.tekst,
             )
         }
     }
 
-    private fun toDigitalisertSykmeldingArbeidsgiver(arbeidsgiver: OcrParserArbeidsgiver): DigitalisertSykmeldingArbeidsgiver {
+    private fun toDigitalisertSykmeldingArbeidsgiver(
+        arbeidsgiver: OcrParserArbeidsgiver
+    ): DigitalisertSykmeldingArbeidsgiver {
         return DigitalisertSykmeldingArbeidsgiver(
             harArbeidsgiver = finnArbeidsgiver(arbeidsgiver.harArbeidsgiver.valueOrNull()),
             navn = arbeidsgiver.navn,
             yrkesbetegnelse = arbeidsgiver.yrkesbetegnelse,
-            stillingsprosent = arbeidsgiver.stillingsprosent?.text?.toIntOrNull()
+            stillingsprosent = arbeidsgiver.stillingsprosent.valueOrNull(),
         )
     }
 
-    private fun finnArbeidsgiver(harArbeidsgiver: HarArbeidsgiver?): DigitalisertSykmeldingHarArbeidsgiver? {
+    private fun finnArbeidsgiver(
+        harArbeidsgiver: HarArbeidsgiver?
+    ): DigitalisertSykmeldingHarArbeidsgiver? {
         return when (harArbeidsgiver) {
             HarArbeidsgiver.EN_ARBEIDSGIVER -> DigitalisertSykmeldingHarArbeidsgiver.EN_ARBEIDSGIVER
-            HarArbeidsgiver.INGEN_ARBEIDSGIVER -> DigitalisertSykmeldingHarArbeidsgiver.INGEN_ARBEIDSGIVER
-            HarArbeidsgiver.FLERE_ARBEIDSGIVERE -> DigitalisertSykmeldingHarArbeidsgiver.FLERE_ARBEIDSGIVERE
+            HarArbeidsgiver.INGEN_ARBEIDSGIVER ->
+                DigitalisertSykmeldingHarArbeidsgiver.INGEN_ARBEIDSGIVER
+            HarArbeidsgiver.FLERE_ARBEIDSGIVERE ->
+                DigitalisertSykmeldingHarArbeidsgiver.FLERE_ARBEIDSGIVERE
             null -> null
         }
     }
 
-    private fun toAktivitet(aktivitet: List<OcrParserAktivitet>): List<DigitalisertSykmeldingAktivitet> {
+    private fun toAktivitet(
+        aktivitet: List<OcrParserAktivitet>
+    ): List<DigitalisertSykmeldingAktivitet> {
         return aktivitet.map { periode ->
             when (periode) {
-                is OcrParserAktivitet.IkkeMulig -> DigitalisertSykmeldingAktivitet.IkkeMulig(
-                    fom = periode.fom.valueOrNull(),
-                    tom = periode.tom.valueOrNull(),
-                    medisinskArsak = isCheckboxChecked(periode.medisinskArsak),
-                    arbeidsrelatertArsak = isCheckboxChecked(periode.arbeidsrelatertArsak),
-                    medisinskArsakGrunn = periode.medisinskArsakGrunn.valueOrNull()?.let {
-                        DigitalisertSykmeldingMedisinskArsakType.valueOf(it.name)
-                    },
-                    medisinskArsakBegrunn = periode.medisinskArsakBegrunn,
-                    arbeidsrelatertArsakGrunn = periode.arbeidsrelatertArsakGrunn.valueOrNull()?.let {
-                        DigitalisertSykmeldingArbeidsrelatertArsakType.valueOf(it.name)
-                    },
-                    arbeidsrelatertArsakBegrunn = periode.arbeidsrelatertArsakBegrunn
-                )
-                is OcrParserAktivitet.Gradert -> DigitalisertSykmeldingAktivitet.Gradert(
-                    fom = periode.fom.valueOrNull(),
-                    tom = periode.tom.valueOrNull(),
-                    grad = periode.grad.valueOrNull(),
-                    reisetilskudd = isCheckboxChecked(periode.reisetilskudd)
-                )
-                is OcrParserAktivitet.Behandlingsdager -> DigitalisertSykmeldingAktivitet.Behandlingsdager(
-                    fom = periode.fom.valueOrNull(),
-                    tom = periode.tom.valueOrNull(),
-                    antallBehandlingsdager = periode.antallBehandlingsdager.valueOrNull()
-                )
-                is OcrParserAktivitet.Reisetilskudd -> DigitalisertSykmeldingAktivitet.Reisetilskudd(
-                    fom = periode.fom.valueOrNull(),
-                    tom = periode.tom.valueOrNull()
-                )
-                is OcrParserAktivitet.Avventende -> DigitalisertSykmeldingAktivitet.Avventende(
-                    fom = periode.fom.valueOrNull(),
-                    tom = periode.tom.valueOrNull(),
-                    innspillTilArbeidsgiver = periode.innspillTilArbeidsgiver
-                )
+                is OcrParserAktivitet.IkkeMulig ->
+                    DigitalisertSykmeldingAktivitet.IkkeMulig(
+                        fom = periode.fom.valueOrNull(),
+                        tom = periode.tom.valueOrNull(),
+                        medisinskArsak = isCheckboxChecked(periode.medisinskArsak),
+                        arbeidsrelatertArsak = isCheckboxChecked(periode.arbeidsrelatertArsak),
+                        medisinskArsakGrunn =
+                            periode.medisinskArsakGrunn.valueOrNull()?.let {
+                                DigitalisertSykmeldingMedisinskArsakType.valueOf(it.name)
+                            },
+                        medisinskArsakBegrunn = periode.medisinskArsakBegrunn,
+                        arbeidsrelatertArsakGrunn =
+                            periode.arbeidsrelatertArsakGrunn.valueOrNull()?.let {
+                                DigitalisertSykmeldingArbeidsrelatertArsakType.valueOf(it.name)
+                            },
+                        arbeidsrelatertArsakBegrunn = periode.arbeidsrelatertArsakBegrunn,
+                    )
+
+                is OcrParserAktivitet.Gradert ->
+                    DigitalisertSykmeldingAktivitet.Gradert(
+                        fom = periode.fom.valueOrNull(),
+                        tom = periode.tom.valueOrNull(),
+                        grad = periode.grad.valueOrNull(),
+                        reisetilskudd = isCheckboxChecked(periode.reisetilskudd),
+                    )
+
+                is OcrParserAktivitet.Behandlingsdager ->
+                    DigitalisertSykmeldingAktivitet.Behandlingsdager(
+                        fom = periode.fom.valueOrNull(),
+                        tom = periode.tom.valueOrNull(),
+                        antallBehandlingsdager = periode.antallBehandlingsdager.valueOrNull(),
+                    )
+
+                is OcrParserAktivitet.Reisetilskudd ->
+                    DigitalisertSykmeldingAktivitet.Reisetilskudd(
+                        fom = periode.fom.valueOrNull(),
+                        tom = periode.tom.valueOrNull(),
+                    )
+
+                is OcrParserAktivitet.Avventende ->
+                    DigitalisertSykmeldingAktivitet.Avventende(
+                        fom = periode.fom.valueOrNull(),
+                        tom = periode.tom.valueOrNull(),
+                        innspillTilArbeidsgiver = periode.innspillTilArbeidsgiver,
+                    )
             }
         }
     }
-
 
     private fun isCheckboxChecked(checkboxState: CheckboxState): Boolean? {
         return when (checkboxState) {
@@ -367,6 +400,4 @@ class NorskSykmeldingService(
             CheckboxState.UNCERTAIN -> null
         }
     }
-
-
 }

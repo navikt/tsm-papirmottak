@@ -1,12 +1,10 @@
 package no.nav.tsm.core.model
 
-import no.nav.tsm.modules.journalfoeringhendelse.saf.models.Dokument
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentMedTittel
 
 enum class SykmeldingJournalpostType {
     NASJONAL,
     UTENLANDSK,
-    UKJENT
 }
 
 sealed interface SykmeldingJournalpost {
@@ -21,18 +19,11 @@ data class Nasjonal(
     override val journalpostId: String,
     override val dokumenter: List<DokumentMedTittel>,
     override val sykmeldingId: String,
-    val sykmelding: DigitalisertSykmelding,
+    val sykmelding: DigitalisertSykmelding?,
 ) : SykmeldingJournalpost
 
 data class Utenlandsk(
     override val type: SykmeldingJournalpostType = SykmeldingJournalpostType.UTENLANDSK,
-    override val journalpostId: String,
-    override val dokumenter: List<DokumentMedTittel>,
-    override val sykmeldingId: String,
-) : SykmeldingJournalpost
-
-data class Ukjent(
-    override val type: SykmeldingJournalpostType = SykmeldingJournalpostType.UKJENT,
     override val journalpostId: String,
     override val dokumenter: List<DokumentMedTittel>,
     override val sykmeldingId: String,

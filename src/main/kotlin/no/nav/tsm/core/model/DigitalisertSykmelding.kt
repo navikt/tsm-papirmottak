@@ -17,7 +17,7 @@ data class DigitalisertSykmelding(
     val bistandNav: DigitalisertSykmeldingBistandNav?,
     val meldingTilArbeidsgiver: String?,
     val tilbakedatering: DigitalisertSykmeldingTilbakedatering?,
-    val behandler: DigitalisertSykmeldingBehandler?,
+    val behandler: DigitalisertSykmeldingSykmelder?,
 )
 
 data class DigitalisertSykmeldingPasient(
@@ -169,7 +169,7 @@ enum class DigitalisertSykmeldingArbeidsrelatertArsakType {
 }
 
 data class DigitalisertSykmeldingPrognose(
-    val arbeidsforEtterPeriode: Boolean,
+    val arbeidsforEtterPeriode: Boolean?,
     val hensynArbeidsplassen: String?,
 )
 
@@ -189,7 +189,7 @@ data class DigitalisertSykmeldingTilbakedatering(
     val begrunnelse: String?,
 )
 
-data class DigitalisertSykmeldingBehandler(
+data class DigitalisertSykmeldingSykmelder(
     val navn: String?,
     val hpr: String?,
     val telefon: String?,
