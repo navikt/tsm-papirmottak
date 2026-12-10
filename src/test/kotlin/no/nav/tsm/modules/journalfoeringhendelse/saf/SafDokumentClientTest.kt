@@ -25,8 +25,6 @@ class SafDokumentClientTest {
         Environment(
             runtime = Runtime(env = RuntimeCluster.LOCAL, name = "test-app"),
             safEndpoint = "http://localhost:8818",
-            tsmPdlCacheEndpoint = "http://localhost:8819/",
-            tsmBehandlerEndpoint = "http://localhost:8820/",
         )
 
     @Test
