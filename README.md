@@ -18,9 +18,9 @@ Norwegian certificates.
    sykmeldingsId and retrieves the `ARKIV` and `ORIGINAL` document variants
    from SAF. It runs optical character recognition (OCR) only if exactly one
    of the retrieved variants is a PDF. If parsing succeeds, the app creates a
-   `NASJONAL` record with document references and the digitized certificate.
+   `NASJONAL` record with document references and the digital sykmelding.
    If no parsed result is available, it creates the same type of record with
-   document references but no digitized certificate data (`sykmelding = null`).
+   document references but no digital sykmelding data (`sykmelding = null`).
 
 ## FlowChart
 This the high level flow of the application
