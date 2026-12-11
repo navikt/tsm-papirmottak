@@ -2,6 +2,10 @@
 `tsm-papirmottak` consumes journalpost entry events for papirsykmeldinger
 , retrieves journalpost entries from SAF, and attempts to get them ready for digitization
 
+## TODO before real prod
+- [ ] Write more unit tests
+- [ ] Test more OCR scanning to handle more cases 
+
 ## How tsm-papirmottak works
 
 The app has separate flows for Norwegian and foreign sykmelding.
