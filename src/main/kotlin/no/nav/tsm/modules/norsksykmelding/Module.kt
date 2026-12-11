@@ -3,6 +3,7 @@ package no.nav.tsm.modules.norsksykmelding
 import io.ktor.server.application.*
 import io.ktor.server.plugins.di.*
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafDokumentClient
+import no.nav.tsm.modules.norsksykmelding.mapper.NorskSykemledingMapper
 import no.nav.tsm.modules.norsksykmelding.ocr.service.OcrService
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingService
 
@@ -15,5 +16,6 @@ private fun Application.configureDependencies() {
         provide(OcrService::class)
         provide(SafDokumentClient::class)
         provide(NorskSykmeldingService::class)
+        provide(NorskSykemledingMapper::class)
     }
 }

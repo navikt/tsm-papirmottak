@@ -12,6 +12,7 @@ import no.nav.tsm.core.model.Nasjonal
 import no.nav.tsm.core.model.SykmeldingJournalpost
 import no.nav.tsm.ktor.kafka.producer.KafkaRecordProducer
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafDokumentClient
+import no.nav.tsm.modules.norsksykmelding.mapper.NorskSykemledingMapper
 import no.nav.tsm.modules.norsksykmelding.ocr.service.OcrService
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.arkivDokument
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.digitalisertSykmelding
@@ -31,8 +32,14 @@ class NorskSykmeldingServiceTest {
     private val safDokumentClient = mockk<SafDokumentClient>()
     private val tsmJournalpostProducer = mockk<KafkaRecordProducer<SykmeldingJournalpost>>()
     private val published = mutableListOf<SykmeldingJournalpost>()
+    private val norskSykemledingMapper = NorskSykemledingMapper()
     private val service =
-        NorskSykmeldingService(ocrService, safDokumentClient, tsmJournalpostProducer)
+        NorskSykmeldingService(
+            ocrService,
+            safDokumentClient,
+            tsmJournalpostProducer,
+            norskSykemledingMapper,
+        )
 
     init {
         every { tsmJournalpostProducer.send(any(), capture(published)) } returns mockk()
@@ -40,7 +47,7 @@ class NorskSykmeldingServiceTest {
 
     @Test
     fun `maps parsed OCR data to the expected digitalisert sykmelding`() {
-        val actual = service.toDigitalisertSykmelding(parsed)
+        val actual = norskSykemledingMapper.toDigitalisertSykmelding(parsed)
 
         assertEquals(digitalisertSykmelding, actual)
     }
@@ -98,12 +105,12 @@ class NorskSykmeldingServiceTest {
                 sykmelder = digitalisertSykmelding.sykmelder?.copy(behandletDato = null),
             )
 
-        assertEquals(expected, service.toDigitalisertSykmelding(partial))
+        assertEquals(expected, norskSykemledingMapper.toDigitalisertSykmelding(partial))
     }
 
     @Test
     fun `publishes a national journalpost for a parsed sykmelding`() = runTest {
-        service.handleParsingResult(parsed, sykmeldingId, journalpostId, journalpostMetadata)
+        service.handleOCRParsingResult(parsed, sykmeldingId, journalpostId, journalpostMetadata)
 
         assertEquals<List<SykmeldingJournalpost>>(
             listOf(
@@ -132,7 +139,7 @@ class NorskSykmeldingServiceTest {
         for (result in unsuccessfulResults) {
             clearMocks(tsmJournalpostProducer, answers = false)
 
-            service.handleParsingResult(result, sykmeldingId, journalpostId, journalpostMetadata)
+            service.handleOCRParsingResult(result, sykmeldingId, journalpostId, journalpostMetadata)
 
             verify(exactly = 1) { tsmJournalpostProducer.send(sykmeldingId, expected) }
             verify(exactly = 1) { tsmJournalpostProducer.send(any(), any()) }
@@ -160,7 +167,7 @@ class NorskSykmeldingServiceTest {
                         ocrSykmelding.copy(behandler = ocrSykmelding.behandler.copy(hpr = hprValue))
                 )
 
-            service.handleParsingResult(
+            service.handleOCRParsingResult(
                 withoutHpr,
                 sykmeldingId,
                 journalpostId,
@@ -179,7 +186,7 @@ class NorskSykmeldingServiceTest {
 
         val thrown =
             assertFailsWith<IllegalStateException> {
-                service.handleParsingResult(
+                service.handleOCRParsingResult(
                     parsed,
                     sykmeldingId,
                     journalpostId,
