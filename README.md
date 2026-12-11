@@ -1,7 +1,6 @@
 # tsm-papirmottak
-`tsm-papirmottak` consumes journal entry events for paper sick leave
-certificates, retrieves journal entries from SAF, and attempts to digitize
-Norwegian certificates.
+`tsm-papirmottak` consumes journal entry events for papirsykemelding, retrieves journal entries from SAF, and attempts to digitize
+sykmelding.
 
 ## How tsm-papirmottak works
 
@@ -13,7 +12,7 @@ Norwegian certificates.
 2. **Look up the journal entry in SAF.** The app uses the journalpostId
    from the event to retrieve metadata. Only entries with status `MOTTATT`
    or `FEILREGISTRERT` proceed. The letter code in the document metadata
-   determines whether the certificate is treated as Norwegian or foreign.
+   determines whether sykemelding is treated as Norwegian or foreign.
 3. **Attempt to digitize papirsykmelding.** The app generates a
    sykmeldingsId and retrieves the `ARKIV` and `ORIGINAL` document variants
    from SAF. It runs optical character recognition (OCR) only if exactly one
