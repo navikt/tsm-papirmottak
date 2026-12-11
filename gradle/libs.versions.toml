@@ -1,12 +1,12 @@
 [versions]
 jvmVersion = "25"
 
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 logback = "1.6.8"
 logbackEncoder = "9.0"
 spotless = "8.12.0"
 jackson = "3.3.0"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 ktfmt = "0.62"
 kotest = "6.2.7"
 joarkHendelse = "2.0.0"
