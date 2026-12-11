@@ -45,11 +45,11 @@ class UtenlandskSykmeldingService(
         try {
             tsmJournalposterProducer.send(utenlandskJournalpost.sykmeldingId, utenlandskJournalpost)
             logger.info(
-                "Message utenlandskJournalpost sendt to kafka sykmeldingId: ${utenlandskJournalpost.sykmeldingId}, journalpostId: ${utenlandskJournalpost.journalpostId}"
+                "Message sykmeldingJournalpost of type ${utenlandskJournalpost.type} sent to kafka sykmeldingId: ${utenlandskJournalpost.sykmeldingId}, journalpostId: ${utenlandskJournalpost.journalpostId}"
             )
         } catch (ex: Exception) {
             logger.error(
-                "Failed to send utenlandskJournalpost to kafka for sykmeldingId: ${utenlandskJournalpost.sykmeldingId}, journalpostId: ${utenlandskJournalpost.journalpostId}"
+                "Failed to send sykmeldingJournalpost of type ${utenlandskJournalpost.type} to kafka for sykmeldingId: ${utenlandskJournalpost.sykmeldingId}, journalpostId: ${utenlandskJournalpost.journalpostId}"
             )
             throw ex
         }

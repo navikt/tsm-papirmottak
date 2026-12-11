@@ -3,11 +3,14 @@ package no.nav.tsm.modules.norsksykmelding.service
 import io.mockk.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlinx.coroutines.test.runTest
 import no.nav.tsm.core.model.DigitalisertSykmeldingAktivitet
 import no.nav.tsm.core.model.Nasjonal
 import no.nav.tsm.core.model.SykmeldingJournalpost
+import no.nav.tsm.ktor.kafka.producer.KafkaRecordProducer
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafDokumentClient
 import no.nav.tsm.modules.norsksykmelding.ocr.service.OcrService
 import no.nav.tsm.modules.norsksykmelding.service.NorskSykmeldingTestData.arkivDokument
@@ -26,11 +29,13 @@ import no.nav.tsm.sykmelding.model.OcrValue
 class NorskSykmeldingServiceTest {
     private val ocrService = mockk<OcrService>()
     private val safDokumentClient = mockk<SafDokumentClient>()
+    private val tsmJournalpostProducer = mockk<KafkaRecordProducer<SykmeldingJournalpost>>()
     private val published = mutableListOf<SykmeldingJournalpost>()
-    private val service = spyk(NorskSykmeldingService(ocrService, safDokumentClient))
+    private val service =
+        NorskSykmeldingService(ocrService, safDokumentClient, tsmJournalpostProducer)
 
     init {
-        every { service.sendToKafka(capture(published)) } just Runs
+        every { tsmJournalpostProducer.send(any(), capture(published)) } returns mockk()
     }
 
     @Test
@@ -111,11 +116,11 @@ class NorskSykmeldingServiceTest {
             ),
             published,
         )
+        verify(exactly = 1) { tsmJournalpostProducer.send(sykmeldingId, published.single()) }
     }
 
     @Test
-    fun `calls sendToKafka once without sykmelding for each unsuccessful OCR result`() = runTest {
-        every { service.sendToKafka(any()) } just Runs
+    fun `publishes once without sykmelding for each unsuccessful OCR result`() = runTest {
         val expected =
             Nasjonal(
                 journalpostId = journalpostId,
@@ -125,18 +130,17 @@ class NorskSykmeldingServiceTest {
             )
 
         for (result in unsuccessfulResults) {
-            clearMocks(service, answers = false)
+            clearMocks(tsmJournalpostProducer, answers = false)
 
             service.handleParsingResult(result, sykmeldingId, journalpostId, journalpostMetadata)
 
-            verify(exactly = 1) { service.sendToKafka(expected) }
-            verify(exactly = 1) { service.sendToKafka(any()) }
+            verify(exactly = 1) { tsmJournalpostProducer.send(sykmeldingId, expected) }
+            verify(exactly = 1) { tsmJournalpostProducer.send(any(), any()) }
         }
     }
 
     @Test
     fun `publishes the parsed sykmelding even when OCR has no readable HPR number`() = runTest {
-        every { service.sendToKafka(any()) } just Runs
         val expected =
             Nasjonal(
                 journalpostId = journalpostId,
@@ -149,7 +153,7 @@ class NorskSykmeldingServiceTest {
             )
 
         for (hprValue in listOf(null, OcrValue.Unreadable("???", "Not an HPR number"))) {
-            clearMocks(service, answers = false)
+            clearMocks(tsmJournalpostProducer, answers = false)
             val withoutHpr =
                 parsed.copy(
                     sykmelding =
@@ -163,9 +167,39 @@ class NorskSykmeldingServiceTest {
                 journalpostMetadata,
             )
 
-            verify(exactly = 1) { service.sendToKafka(expected) }
-            verify(exactly = 1) { service.sendToKafka(any()) }
+            verify(exactly = 1) { tsmJournalpostProducer.send(sykmeldingId, expected) }
+            verify(exactly = 1) { tsmJournalpostProducer.send(any(), any()) }
         }
+    }
+
+    @Test
+    fun `propagates Kafka publishing failures`() {
+        val failure = IllegalStateException("Kafka is unavailable")
+        every { tsmJournalpostProducer.send(any(), any()) } throws failure
+
+        val thrown =
+            assertFailsWith<IllegalStateException> {
+                service.handleParsingResult(
+                    parsed,
+                    sykmeldingId,
+                    journalpostId,
+                    journalpostMetadata,
+                )
+            }
+
+        assertSame(failure, thrown)
+        verify(exactly = 1) {
+            tsmJournalpostProducer.send(
+                sykmeldingId,
+                Nasjonal(
+                    journalpostId = journalpostId,
+                    dokumenter = journalpostMetadata.dokumenter,
+                    sykmeldingId = sykmeldingId,
+                    sykmelding = digitalisertSykmelding,
+                ),
+            )
+        }
+        verify(exactly = 1) { tsmJournalpostProducer.send(any(), any()) }
     }
 
     @Test
@@ -208,6 +242,7 @@ class NorskSykmeldingServiceTest {
             message,
         )
         assertEquals(listOf(message.sykmeldingId, message.sykmeldingId), documentRequestIds)
+        verify(exactly = 1) { tsmJournalpostProducer.send(message.sykmeldingId, message) }
         coVerify(exactly = 2) { safDokumentClient.getDocument(any(), any(), any(), any(), any()) }
         verify(exactly = 1) {
             ocrService.tryToParseSykmeldingOcr(mapOf(arkivDokument to pdf, originalDokument to xml))

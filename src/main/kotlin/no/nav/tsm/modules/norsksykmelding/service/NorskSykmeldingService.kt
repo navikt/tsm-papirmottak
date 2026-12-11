@@ -2,6 +2,7 @@ package no.nav.tsm.modules.norsksykmelding.service
 
 import java.util.*
 import no.nav.tsm.core.model.*
+import no.nav.tsm.ktor.kafka.producer.KafkaRecordProducer
 import no.nav.tsm.ktor.logger
 import no.nav.tsm.modules.journalfoeringhendelse.saf.SafDokumentClient
 import no.nav.tsm.modules.journalfoeringhendelse.saf.models.DokumentInfo
@@ -12,11 +13,12 @@ import no.nav.tsm.modules.norsksykmelding.ocr.service.OcrService
 import no.nav.tsm.sykmelding.model.*
 import no.nav.tsm.sykmelding.ocr.OcrResult
 
-private val logger = logger()
+val logger = logger()
 
 class NorskSykmeldingService(
     private val ocrService: OcrService,
     private val safDokumentClient: SafDokumentClient,
+    private val tsmJournalposterProducer: KafkaRecordProducer<SykmeldingJournalpost>,
 ) {
 
     suspend fun processSykmelding(journalpostMetadata: JournalpostMetadata, journalpostId: String) {
@@ -137,8 +139,17 @@ class NorskSykmeldingService(
     }
 
     fun sendToKafka(sykmeldingJournalpost: SykmeldingJournalpost) {
-        logger.info("Made it to sendToKafka")
-        TODO("Not yet implemented")
+        try {
+            tsmJournalposterProducer.send(sykmeldingJournalpost.sykmeldingId, sykmeldingJournalpost)
+            logger.info(
+                "Message sykmeldingJournalpost of type ${sykmeldingJournalpost.type} sent to kafka sykmeldingId: ${sykmeldingJournalpost.sykmeldingId}, journalpostId: ${sykmeldingJournalpost.journalpostId}"
+            )
+        } catch (ex: Exception) {
+            logger.error(
+                "Failed to send sykmeldingJournalpost of type ${sykmeldingJournalpost.type} to kafka for sykmeldingId: ${sykmeldingJournalpost.sykmeldingId}, journalpostId: ${sykmeldingJournalpost.journalpostId}"
+            )
+            throw ex
+        }
     }
 
     private fun toJournalpost(
