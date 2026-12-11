@@ -3,12 +3,6 @@ spec:
   replicas:
     min: 2
     max: 6
-  resources:
-    limits:
-      memory: 4Gi
-    requests:
-      cpu: 100m
-      memory: 2048Mi
   kafka:
     pool: nav-prod
   accessPolicy:

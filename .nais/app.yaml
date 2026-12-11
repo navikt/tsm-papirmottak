@@ -17,10 +17,10 @@ spec:
         thresholdPercentage: 90
   resources:
     limits:
-      memory: 1Gi
+      memory: 4Gi
     requests:
-      cpu: 80m
-      memory: 600Mi
+      cpu: 100m
+      memory: 2048Mi
   liveness:
     path: /internal/health/alive
   readiness:
