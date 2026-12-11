@@ -1,11 +1,10 @@
 # tsm-papirmottak
-`tsm-papirmottak` consumes journal entry events for paper sick leave
-certificates, retrieves journal entries from SAF, and attempts to digitize
-Norwegian certificates.
+`tsm-papirmottak` consumes journalpost entry events for papirsykmeldinger
+, retrieves journalpost entries from SAF, and attempts to get them ready for digitization
 
 ## How tsm-papirmottak works
 
-The app has separate flows for Norwegian and foreign sick leave certificates.
+The app has separate flows for Norwegian and foreign sykmelding.
 Both publish a `SykmeldingJournalpost` to `tsm.journalposter`, using a newly
 generated UUID (`sykmeldingId`) as the Kafka key. Each message includes the
 `journalpostId` and document references from SAF, not the document files themselves.
@@ -21,16 +20,16 @@ generated UUID (`sykmeldingId`) as the Kafka key. Each message includes the
    from the event to retrieve metadata. Only entries with status `MOTTATT`
    or `FEILREGISTRERT` proceed. At least one document with an `ARKIV` variant
    is required.
-3. **Choose the Norwegian or foreign flow.** The document letter code
+3. **Choose the Norwegian or foreign sykmelding flow.** The document letter code
    (`brevkode`) determines the flow. If a document has an `ORIGINAL` variant,
    the app uses the letter code of the first such document. Otherwise, it
    checks all documents for a foreign letter code. `NAV 08-07.04 U` and the
    legacy code `900023` select the foreign flow; other codes, including
    `NAV 08-07.04`, select the Norwegian flow.
 
-### Norwegian certificates (norsk sykmelding)
+### Norwegian sykmelding
 
-`NorskSykmeldingService` attempts to digitize the certificate before publishing:
+`NorskSykmeldingService` attempts to digitize the sykmelding before publishing:
 
 1. Retrieve the `ARKIV` and `ORIGINAL` document variants from SAF.
 2. Run optical character recognition (OCR) if exactly one retrieved variant
@@ -43,9 +42,9 @@ generated UUID (`sykmeldingId`) as the Kafka key. Each message includes the
 | `Failed`, `NoMatch`, `NotYetSupported`, or `TooManyPages` | `null`; the journal entry and document references are still included. |
 
 An unsuccessful OCR result stays in the Norwegian flow; it is not reclassified
-as a foreign certificate.
+as a foreign sykmelding.
 
-### Foreign certificates (utenlandsk sykmelding)
+### Foreign sykmelding
 
 `UtenlandskSykmeldingService` publishes an `UTENLANDSK` message directly from
 the journal entry metadata. It does not download document contents or run OCR.
@@ -62,7 +61,7 @@ journal entry events through the Norwegian and foreign flows.
 ```mermaid
 flowchart TB
     subgraph scanning["Iron Mountain"]
-        paper["Paper certificate"] --> scanner["Scanner"]
+        paper["Papirsykmelding"] --> scanner["Scanner"]
         scanner --> files["Scanned documents file area"]
     end
 
