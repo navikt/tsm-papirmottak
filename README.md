@@ -1,57 +1,111 @@
 # tsm-papirmottak
-`tsm-papirmottak` consumes journal entry events for papirsykemelding, retrieves journal entries from SAF, and attempts to digitize
-sykmelding.
+`tsm-papirmottak` consumes journal entry events for paper sick leave
+certificates, retrieves journal entries from SAF, and attempts to digitize
+Norwegian certificates.
 
 ## How tsm-papirmottak works
 
+The app has separate flows for Norwegian and foreign sick leave certificates.
+Both publish a `SykmeldingJournalpost` to `tsm.journalposter`, using a newly
+generated UUID (`sykmeldingId`) as the Kafka key. Each message includes the
+`journalpostId` and document references from SAF, not the document files themselves.
+
+### Shared intake and routing
+
 1. **Filter journal entry events.** The app reads from the Kafka topic
    `teamdokumenthandtering.aapen-dok-journalfoering`. It processes only events
-   with subject code `SYM`, an intake channel of `SKAN_NETS`, `SKAN_IM`,
+   with subject code `SYM` (`temaNytt`), an intake channel of `SKAN_NETS`, `SKAN_IM`,
    `NAV_NO`, or `EESSI`, and an event type of `MidlertidigJournalført`,
    `JournalpostMottatt`, or `TemaEndret`.
-2. **Look up the journal entry in SAF.** The app uses the journalpostId
+2. **Look up the journal entry in SAF.** The app uses the `journalpostId`
    from the event to retrieve metadata. Only entries with status `MOTTATT`
-   or `FEILREGISTRERT` proceed. The letter code in the document metadata
-   determines whether sykemelding is treated as Norwegian or foreign.
-3. **Attempt to digitize papirsykmelding.** The app generates a
-   sykmeldingsId and retrieves the `ARKIV` and `ORIGINAL` document variants
-   from SAF. It runs optical character recognition (OCR) only if exactly one
-   of the retrieved variants is a PDF. If parsing succeeds, the app creates a
-   `NASJONAL` record with document references and the digital sykmelding.
-   If no parsed result is available, it creates the same type of record with
-   document references but no digital sykmelding data (`sykmelding = null`).
+   or `FEILREGISTRERT` proceed. At least one document with an `ARKIV` variant
+   is required.
+3. **Choose the Norwegian or foreign flow.** The document letter code
+   (`brevkode`) determines the flow. If a document has an `ORIGINAL` variant,
+   the app uses the letter code of the first such document. Otherwise, it
+   checks all documents for a foreign letter code. `NAV 08-07.04 U` and the
+   legacy code `900023` select the foreign flow; other codes, including
+   `NAV 08-07.04`, select the Norwegian flow.
 
-## FlowChart
-This the high level flow of the application
+### Norwegian certificates (norsk sykmelding)
+
+`NorskSykmeldingService` attempts to digitize the certificate before publishing:
+
+1. Retrieve the `ARKIV` and `ORIGINAL` document variants from SAF.
+2. Run optical character recognition (OCR) if exactly one retrieved variant
+   is a PDF. Zero or multiple PDFs produce a `Failed` result without running OCR.
+3. Publish a `NASJONAL` message. The OCR result determines its `sykmelding` field:
+
+| OCR result | Published `sykmelding` |
+| --- | --- |
+| `Parsed` | A `DigitalisertSykmelding` mapped from the parsed data. |
+| `Failed`, `NoMatch`, `NotYetSupported`, or `TooManyPages` | `null`; the journal entry and document references are still included. |
+
+An unsuccessful OCR result stays in the Norwegian flow; it is not reclassified
+as a foreign certificate.
+
+### Foreign certificates (utenlandsk sykmelding)
+
+`UtenlandskSykmeldingService` publishes an `UTENLANDSK` message directly from
+the journal entry metadata. It does not download document contents or run OCR.
+The message contains the IDs and document references, with no `sykmelding` field.
+
+Kafka publishing errors propagate in both flows rather than being treated as
+successful processing.
+
+## Flowchart
+
+The diagram shows the scanning path into Joark and how tsm-papirmottak processes
+journal entry events through the Norwegian and foreign flows.
+
 ```mermaid
-  flowchart LR
-      subgraph Iron Mountain
-          papirsykmelding
-          id1(Iron Mountain Skanner)
-          id2(Scanned documents file area)
-      end
-    subgraph Team Dokumenthandtering
-        id3([Skanmothelse])
-        id4([Skanmotovrig])
-        id5([joark])
-        id7[saf]
-        A[\teamdokumenthandtering.aapen-dok-journalfoering/]
+flowchart TB
+    subgraph scanning["Iron Mountain"]
+        paper["Paper certificate"] --> scanner["Scanner"]
+        scanner --> files["Scanned documents file area"]
     end
-    subgraph TSM
-        id6[tsm-papirmottak]
-        C[\tsm.journalposter/]
-      end
-    papirsykmelding --> id1(Iron Mountain Skanner)
-    id1(Iron Mountain Skanner) --> id2(Scanned documents file area)
-    id2(Scanned documents file area) --> id3([Skanmothelse])
-    id2(Scanned documents file area) --> id4([Skanmotovrig])
-    id3([Skanmothelse]) --> id5([joark])
-    id4([Skanmotovrig]) --> id5([joark])
-    id5([joark]) --> A[\teamdokumenthandtering.aapen-dok-journalfoering/]
-    A[\teamdokumenthandtering.aapen-dok-journalfoering/] --> |Read from topic| id6[tsm-papirmottak]
-    id6[tsm-papirmottak] <--> |Fetch journalpostMetdata| id7[saf]
-    id6[tsm-papirmottak] <--> |Fetch journalpost document| id7[saf]
-    id6[tsm-papirmottak] <--> |Write to topic| C[\tsm.journalposter/]
+
+    subgraph archive["Team Dokumenthandtering"]
+        skanmothelse["Skanmothelse"] --> joark["Joark"]
+        skanmotovrig["Skanmotovrig"] --> joark
+        joark --> events[("teamdokumenthandtering.aapen-dok-journalfoering")]
+        saf["SAF"]
+    end
+
+    subgraph tsm["TSM"]
+        subgraph app["tsm-papirmottak"]
+            relevant{"Relevant event?"}
+            relevant -->|No| ignored["Ignore event"]
+            relevant -->|Yes| metadata["Fetch journal entry metadata"]
+            metadata --> status{"MOTTATT or FEILREGISTRERT?"}
+            status -->|No| ignored
+            status -->|Yes| route{"Route by brevkode"}
+
+            route -->|Foreign| foreignId["Generate sykmeldingId"]
+            foreignId --> foreign["UTENLANDSK<br/>Document references only<br/>No document download or OCR"]
+
+            route -->|Norwegian| nationalId["Generate sykmeldingId"]
+            nationalId --> documents["Fetch ARKIV and ORIGINAL variants"]
+            documents --> pdf{"Exactly one PDF?"}
+            pdf -->|Yes| ocr["Run OCR"]
+            pdf -->|No| unparsed["NASJONAL<br/>sykmelding = null"]
+            ocr --> result{"Parsed?"}
+            result -->|Yes| parsed["NASJONAL<br/>sykmelding = digitized data"]
+            result -->|No| unparsed
+
+            foreign --> publish["Publish with sykmeldingId as Kafka key"]
+            parsed --> publish
+            unparsed --> publish
+        end
+        publish --> journalposter[("tsm.journalposter")]
+    end
+
+    files --> skanmothelse
+    files --> skanmotovrig
+    events --> relevant
+    metadata <-->|Metadata| saf
+    documents <-->|Document contents| saf
 ```
 
 ## Requirements for developing the application
