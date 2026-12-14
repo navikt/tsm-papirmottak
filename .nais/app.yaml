@@ -23,6 +23,8 @@ spec:
       memory: 2048Mi
   liveness:
     path: /internal/health/alive
+    periodSeconds: 5
+    failureThreshold: 24
   readiness:
     path: /internal/health/ready
   preStopHook:
