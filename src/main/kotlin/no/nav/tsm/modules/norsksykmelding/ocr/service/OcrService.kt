@@ -8,7 +8,9 @@ import no.nav.tsm.sykmelding.ocr.ParseSykmeldingOcr
 
 private val logger = logger()
 
-class OcrService(private val papirsykmeldingOcr: ParseSykmeldingOcr = ParseSykmeldingOcr(Ocr())) {
+class OcrService {
+    private val papirsykmeldingOcr: ParseSykmeldingOcr = ParseSykmeldingOcr(Ocr())
+
     fun tryToParseSykmeldingOcr(documents: Map<DokumentInfo, ByteArray>): OcrResult {
         val pdfDocuments = documents.entries.filter { it.key.filtype.lowercase() == "pdf" }
 

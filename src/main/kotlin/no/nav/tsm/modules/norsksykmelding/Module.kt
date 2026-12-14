@@ -13,7 +13,7 @@ fun Application.configureNorskSykmelding() {
 
 private fun Application.configureDependencies() {
     dependencies {
-        provide<OcrService> { OcrService() }
+        provide(OcrService::class)
         provide(SafDokumentClient::class)
         provide(NorskSykmeldingService::class)
         provide(NorskSykemledingMapper::class)
