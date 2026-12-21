@@ -1,18 +1,18 @@
 [versions]
 jvmVersion = "25"
 
-kotlin = "2.4.21"
-logback = "1.6.8"
+kotlin = "2.5.0"
+logback = "1.6.10"
 logbackEncoder = "9.0"
 spotless = "8.12.0"
-jackson = "3.3.0"
-detekt = "2.0.0-alpha.6"
+jackson = "3.3.1"
+detekt = "2.0.0-alpha.8"
 ktfmt = "0.62"
-kotest = "6.2.7"
+kotest = "6.3.0"
 joarkHendelse = "2.0.0"
 kafkaAvro = "8.4.1"
 mockk = "1.14.13"
-arrow = "2.3.0.1"
+arrow = "2.4.0"
 sykmeldingOcr = "0.0.10"
 
 [libraries]
